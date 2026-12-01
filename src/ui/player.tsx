@@ -527,14 +527,14 @@ export function NowPlayingScreen() {
             title={track.album}
             artist={track.artist}
           />
-          {tab==="visuals" && <div className="now-caption"><div className="now-caption-title">{track.title}</div><div className="now-caption-artist">{track.artist}</div></div>}
+          {tab!=="playing" && <div className="now-caption"><div className="now-caption-title">{track.title}</div><div className="now-caption-artist">{track.artist}</div></div>}
           <UpNext/>
         </div>
         <div className="now-information">
           <div className="now-tabs" role="tablist" aria-label="Now Playing views">
             {(["playing", "lyrics", "visuals"] as const).map(value => <button key={value} id={`now-tab-${value}`} role="tab" aria-selected={tab===value} aria-controls={`now-panel-${value}`} tabIndex={tab===value?0:-1} onClick={()=>setTab(value)} onKeyDown={event=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(event.key)){event.preventDefault();const values=["playing","lyrics","visuals"] as const;const next=event.key==="Home"?values[0]:event.key==="End"?values[2]:values[(values.indexOf(value)+(event.key==="ArrowRight"?1:2))%3];setTab(next);document.getElementById(`now-tab-${next}`)?.focus();}}}>{value==="playing"?"NOW PLAYING":value==="lyrics"?"LYRICS":"VISUAL EFFECTS"}</button>)}
           </div>
-          <div className="now-view-panels">
+          <div className={`now-view-panels now-view-panels--${tab}`}>
           <div id="now-panel-visuals" className="now-view-panel" role="tabpanel" hidden={tab!=="visuals"} aria-labelledby="now-tab-visuals">{tab==="visuals" && <VisualEffectsTab source={source} expanded={visualWide} onExpandedChange={setVisualWide}/>}</div>
           <div id="now-panel-lyrics" className="now-view-panel" role="tabpanel" hidden={tab!=="lyrics"} aria-labelledby="now-tab-lyrics">{tab==="lyrics" && <LyricsPanel key={track.id} trackId={track.id} />}</div>
           <div id="now-panel-playing" className="now-view-panel" role="tabpanel" hidden={tab!=="playing"} aria-labelledby="now-tab-playing">
@@ -577,12 +577,12 @@ export function NowPlayingScreen() {
               Add to playlist
             </button>
           </div>
-          </div>
-          </div>
-          {tab==="playing" && <div className="now-playback">
+          <div className="now-playback">
             <SeekBar key={track.id} showTime />
             <NowPlayingToolbar/>
-          </div>}
+          </div>
+          </div>
+          </div>
         </div>
       </div>
       <div

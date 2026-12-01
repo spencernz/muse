@@ -966,7 +966,7 @@ it("keeps the volume popup interactive through native range focus changes until 
 it("switches to lyrics without replacing playback and supports keyboard tabs", async () => {
   vi.mocked(api.lyrics).mockResolvedValue(null);
   act(()=>useMuse.setState({page:"now",playback:{...emptyPlayback,current:song,queue:[song.id]}}));
-  const user=userEvent.setup(); render(<App/>);
+  const user=userEvent.setup(); const {container}=render(<App/>);
   expect(api.lyrics).not.toHaveBeenCalled();
   expect(screen.getAllByRole("tab").map(tab=>tab.textContent)).toEqual(["NOW PLAYING","LYRICS","VISUAL EFFECTS"]);
   const lyrics=screen.getByRole("tab",{name:"LYRICS"});
@@ -976,7 +976,9 @@ it("switches to lyrics without replacing playback and supports keyboard tabs", a
   expect(screen.queryByRole("heading",{name:song.title})).not.toBeInTheDocument();
   expect(screen.queryByRole("slider",{name:"Playback position"})).not.toBeInTheDocument();
   expect(screen.queryByRole("group",{name:"Now Playing controls"})).not.toBeInTheDocument();
+  expect(container.querySelector(".now-caption")).toHaveTextContent(song.title);
   await user.keyboard("{ArrowLeft}");
+  expect(container.querySelector(".now-caption")).not.toBeInTheDocument();
   expect(screen.getByRole("tab",{name:"NOW PLAYING"})).toHaveFocus();
   expect(screen.getByRole("heading",{name:song.title})).toBeVisible();
   expect(screen.getByRole("slider",{name:"Playback position"})).toBeVisible();

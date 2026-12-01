@@ -89,10 +89,10 @@
 }
 .now-main {
   display: grid;
-  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(32px, 4vw, 72px);
-  max-width: 1240px;
+  max-width: 1376px;
   min-height: calc(100dvh - 80px);
   margin-inline: auto;
   padding: max(72px, 4vw) clamp(32px, 4vw, 64px) clamp(32px, 4vw, 64px);
@@ -101,8 +101,10 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  /* The left half is reserved for artwork; the cover sits centred in it with generous space around. */
+  justify-self: center;
   width: 100%;
-  max-width: 340px;
+  max-width: min(340px, calc(100dvh - 320px));
   min-width: 0;
 }
 .now-artwork > .artwork {
@@ -336,7 +338,7 @@
     padding: 72px 32px 32px;
   }
   .now-artwork {
-    justify-self: center;
+    max-width: 340px;
   }
   .now-information {
     width: 100%;
@@ -489,8 +491,9 @@
 @media (prefers-reduced-motion: reduce) { .lyric-line { transition: none; } }
 
 /* Both views share the larger intrinsic height; switching tabs cannot move transport. */
-.now-view-panels { display: grid; min-height: clamp(360px, 45vh, 460px); }
-.now-view-panel { grid-area: 1 / 1; min-width: 0; }
+.now-view-panels { display: grid; min-height: 320px; }
+.now-view-panel { position: relative; grid-area: 1 / 1; min-width: 0; }
 .now-view-panel[hidden] { display: block; visibility: hidden; pointer-events: none; }
-.now-view-panel .lyrics-panel { height: clamp(360px, 45vh, 460px); min-height: 0; }
+/* Now Playing (details + transport) sets the shared height; Lyrics and Visuals fill it, so switching tabs never resizes the column. */
+.now-view-panel .lyrics-panel { position: absolute; inset: 0; height: auto; min-height: 0; }
 .now-view-panel .lyrics-scroll { flex: 1; height: auto; min-height: 0; }
