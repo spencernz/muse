@@ -100,6 +100,7 @@ const library = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.lyrics).mockResolvedValue(null);
   vi.mocked(api.windowFullscreen).mockResolvedValue(false);
   vi.mocked(api.exitFullscreen).mockResolvedValue(undefined);
   vi.mocked(api.artistAlbumIds).mockResolvedValue([]);
@@ -625,10 +626,10 @@ it("keeps playlist identity and favourite results tied to their original track",
     useMuse.setState((s) => ({ playback: { ...s.playback, current: next } })),
   );
   expect(
-    await screen.findByRole("button", { name: "Favourited" }),
+    await screen.findByRole("button", { name: "Remove from favourites" }),
   ).toHaveAttribute("aria-pressed", "true");
   await act(async () => resolveOld([{ ...song, liked: false }]));
-  expect(screen.getByRole("button", { name: "Favourited" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "Remove from favourites" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -644,7 +645,7 @@ it("keeps playlist identity and favourite results tied to their original track",
       song.id,
     ]),
   );
-  await user.click(screen.getByRole("button", { name: "Favourited" }));
+  await user.click(screen.getByRole("button", { name: "Remove from favourites" }));
   await waitFor(() =>
     expect(api.favourite).toHaveBeenCalledWith(next.id, false),
   );
@@ -914,14 +915,13 @@ it("reserves macOS traffic-light space and supplies a transparent drag region", 
   }
 });
 
-it("identifies remote albums and the current remote track without changing player controls", async()=>{
+it("shows remote albums and the current remote track like local music, without a badge", async()=>{
   const remoteSong={...song,id:"sftp:source:track",albumId:"sftp:source:album:one"};
   act(()=>useMuse.setState({page:"library",library:{...emptyLibrary,tracks:1,albums:[{...album,id:remoteSong.albumId}]},playback:{...emptyPlayback,current:remoteSong,queue:[remoteSong.id]}}));
   render(<App/>);
-  expect(await screen.findAllByRole("img", {name:"Remote music (SSH)"})).toHaveLength(2);
-  expect(screen.queryByText("Remote · SSH")).not.toBeInTheDocument();
-  act(()=>useMuse.setState({library:{...emptyLibrary,tracks:1,albums:[album]},playback:{...emptyPlayback,current:song,queue:[song.id]}}));
+  expect(await screen.findByRole("button",{name:new RegExp(album.title)})).toBeVisible();
   expect(screen.queryByRole("img",{name:"Remote music (SSH)"})).not.toBeInTheDocument();
+  expect(screen.queryByText("Remote · SSH")).not.toBeInTheDocument();
   expect(screen.getByRole("button",{name:"Play"})).toBeEnabled();
   expect(api.player).not.toHaveBeenCalled();
 });
@@ -930,7 +930,7 @@ it("explains local catalog removal, supports cancel and retries without losing t
   const user=userEvent.setup();const source={id:"source-one",path:"/Music/Local",available:true,lastScan:0,error:null};
   act(()=>useMuse.setState({library:{...emptyLibrary,sources:[source]}}));vi.mocked(api.removeFolder).mockRejectedValueOnce("Folder could not be removed.").mockResolvedValue();
   vi.mocked(api.preferences).mockResolvedValue({closeBehavior:"quit",backgroundAvailable:true});
-  render(<SettingsScreen/>);await user.click(screen.getByRole("button",{name:"Remove folder /Music/Local"}));
+  render(<SettingsScreen/>);await user.click(screen.getByRole("tab",{name:/Library/}));await user.click(screen.getByRole("button",{name:"Remove folder /Music/Local"}));
   expect(screen.getByRole("dialog",{name:"Remove this music folder?"})).toHaveTextContent("Songs found only in this folder will be removed");expect(screen.getByText(/Your original music files stay in place/)).toBeVisible();
   await user.click(screen.getByRole("button",{name:"Cancel"}));expect(api.removeFolder).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button",{name:"Remove folder /Music/Local"}));await user.click(screen.getByRole("button",{name:"Remove folder"}));
@@ -941,7 +941,7 @@ it("explains local catalog removal, supports cancel and retries without losing t
 it("merges Now Playing controls and supports a dismissible volume popup without leaving playback",async()=>{
   const user=userEvent.setup();act(()=>useMuse.setState({page:"now"}));render(<App/>);
   const toolbar=screen.getByRole("group",{name:"Now Playing controls"});
-  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Shuffle","Previous track","Play","Next track","Repeat: off","AirPlay / audio output","Open playback queue"]);
+  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Shuffle","Previous track","Play","Next track","Repeat: off","Visualizer","AirPlay / audio output","Open playback queue"]);
   expect(screen.queryByRole("slider",{name:"Volume"})).not.toBeInTheDocument();
   const trigger=within(toolbar).getByRole("button",{name:"Adjust volume"});await user.click(trigger);
   expect(screen.getByRole("dialog",{name:"Volume controls"})).toBeVisible();expect(screen.getByRole("slider",{name:"Volume"})).toHaveFocus();
@@ -963,26 +963,32 @@ it("keeps the volume popup interactive through native range focus changes until 
   await user.click(screen.getByRole("heading",{level:1}));expect(screen.queryByRole("dialog",{name:"Volume controls"})).not.toBeInTheDocument();
 });
 
-it("switches to lyrics without replacing playback and supports keyboard tabs", async () => {
+it("keeps lyrics beside the song details and toggles the visualizer from the controls", async () => {
   vi.mocked(api.lyrics).mockResolvedValue(null);
-  act(()=>useMuse.setState({page:"now",playback:{...emptyPlayback,current:song,queue:[song.id]}}));
+  vi.mocked(api.visualizerActive).mockResolvedValue();vi.mocked(api.visualizerFrame).mockResolvedValue({trackId:song.id,epoch:1,sequence:0,available:false,playing:false,bands:[],waveform:[],rms:0,bass:0,mids:0,treble:0});
+  const context=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+  try{
+  act(()=>useMuse.setState({page:"now",library:emptyLibrary,playback:{...emptyPlayback,current:{...song,cover:null},queue:[song.id]}}));
   const user=userEvent.setup(); const {container}=render(<App/>);
-  expect(api.lyrics).not.toHaveBeenCalled();
-  expect(screen.getAllByRole("tab").map(tab=>tab.textContent)).toEqual(["NOW PLAYING","LYRICS","VISUAL EFFECTS"]);
-  const lyrics=screen.getByRole("tab",{name:"LYRICS"});
-  await user.click(lyrics);
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   expect(await screen.findByText(/Lyrics aren’t available/)).toBeVisible();
   expect(api.lyrics).toHaveBeenCalledWith(song.id);
-  expect(screen.queryByRole("heading",{name:song.title})).not.toBeInTheDocument();
-  expect(screen.queryByRole("slider",{name:"Playback position"})).not.toBeInTheDocument();
-  expect(screen.queryByRole("group",{name:"Now Playing controls"})).not.toBeInTheDocument();
-  expect(container.querySelector(".now-caption")).toHaveTextContent(song.title);
-  await user.keyboard("{ArrowLeft}");
-  expect(container.querySelector(".now-caption")).not.toBeInTheDocument();
-  expect(screen.getByRole("tab",{name:"NOW PLAYING"})).toHaveFocus();
+  expect(screen.getByRole("heading",{name:song.title})).toBeVisible();
+  expect(screen.getAllByRole("img",{name:"No album artwork"}).length).toBeGreaterThan(0);
+  expect(container.querySelector(".now-artwork .art-text")).not.toBeInTheDocument();
+  const toggle=screen.getByRole("button",{name:"Visualizer"});
+  expect(toggle).toHaveAttribute("aria-pressed","false");
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("region",{name:"Visual effects"})).toBeInTheDocument();
+  expect(container.querySelector(".now-page")).toHaveClass("now-page--visual");
+  expect(container.querySelector(".now-artwork")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Chalk Zoo"})).not.toBeInTheDocument();
   expect(screen.getByRole("heading",{name:song.title})).toBeVisible();
   expect(screen.getByRole("slider",{name:"Playback position"})).toBeVisible();
-  expect(screen.getByRole("group",{name:"Now Playing controls"})).toBeVisible();
+  await user.click(toggle);
+  expect(container.querySelector(".now-artwork")).toBeInTheDocument();
+  }finally{context.mockRestore();}
 });
 
 it("shows artist albums above songs and opens an album from the artist collection", async()=>{
@@ -1013,23 +1019,3 @@ it("keeps native fullscreen exit and Now Playing close in one window-controls ro
  expect(controls).toContainElement(screen.getByRole("button",{name:"Close Now Playing"}));
 });
 
-it('expands visuals with outer gutters while other Now Playing tabs retain their album artwork',async()=>{
- vi.mocked(api.visualizerActive).mockResolvedValue();vi.mocked(api.visualizerFrame).mockResolvedValue({trackId:song.id,epoch:1,sequence:0,available:false,playing:false,bands:[],waveform:[],rms:0,bass:0,mids:0,treble:0});
- const context=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
- try{
-  act(()=>useMuse.setState({page:'now',playback:{...emptyPlayback,current:song,queue:[song.id]}}));const user=userEvent.setup();const {container}=render(<App/>);await user.click(screen.getByRole('tab',{name:'VISUAL EFFECTS'}));await user.click(screen.getByRole('button',{name:'Expand visual width'}));expect(container.querySelector('.now-page')).toHaveClass('now-page--visual-wide');expect(container.querySelector('.now-artwork')).toHaveAttribute('hidden');expect(screen.queryByRole('slider',{name:'Playback position'})).not.toBeInTheDocument();expect(screen.queryByRole('group',{name:'Now Playing controls'})).not.toBeInTheDocument();
-  await user.click(screen.getByRole('tab',{name:'NOW PLAYING'}));expect(container.querySelector('.now-page')).not.toHaveClass('now-page--visual-wide');expect(container.querySelector('.now-artwork')).not.toHaveAttribute('hidden');
-  await user.click(screen.getByRole('tab',{name:'VISUAL EFFECTS'}));expect(container.querySelector('.now-page')).toHaveClass('now-page--visual-wide');await user.click(screen.getByRole('button',{name:'Restore visual width'}));expect(container.querySelector('.now-artwork')).not.toHaveAttribute('hidden');
- }finally{context.mockRestore();}
-});
-
-it("names the next queued track under the Now Playing artwork only when one exists",async()=>{
- const following={...song,id:"next-song",title:"Following Song"};
- vi.mocked(api.getTracks).mockImplementation(async ids=>ids.map(id=>id===following.id?following:song));
- act(()=>useMuse.setState({page:"now",playback:{...emptyPlayback,current:song,queue:[song.id,following.id],index:0}}));
- const {container}=render(<App/>);
- expect(await screen.findByText("Up next · Following Song")).toBeVisible();
- expect(container.querySelector(".now-artwork")).toContainElement(screen.getByText("Up next · Following Song"));
- act(()=>useMuse.setState({playback:{...useMuse.getState().playback,index:1}}));
- await waitFor(()=>expect(screen.queryByText(/Up next/)).not.toBeInTheDocument());
-});

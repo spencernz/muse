@@ -2,12 +2,15 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
+  AudioLines,
   ArrowUp,
   Heart,
   ListMusic,
   Maximize2,
+  Music2,
   Pause,
   Play,
+  Plus,
   Repeat,
   Repeat1,
   Shuffle,
@@ -216,11 +219,12 @@ function VolumePopover() {
     {open && <div className="now-volume-panel" id={id} role="dialog" aria-label="Volume controls"><VolumeControl rememberedVolume={rememberedVolume}/></div>}
   </div>;
 }
-function NowPlayingToolbar() {
+function NowPlayingToolbar({visual,onVisualChange}:{visual?:boolean;onVisualChange?:(value:boolean)=>void}) {
   return <div className="now-toolbar" role="group" aria-label="Now Playing controls">
     <VolumePopover/>
     <Transport expanded/>
     <div className="now-toolbar-end">
+      {onVisualChange&&<button className={`iconbtn ${visual?"active":""}`} aria-label="Visualizer" title={visual?"Hide visualizer":"Show visualizer"} aria-pressed={!!visual} onClick={()=>onVisualChange(!visual)}><AudioLines size={22}/></button>}
       <AudioOutputButton/>
       <button className="iconbtn" aria-label="Open playback queue" onClick={revealQueue}><ListMusic size={22}/></button>
     </div>
@@ -243,7 +247,6 @@ export function MiniPlayer() {
           <Cover
             key={track?.cover ?? track?.id}
             path={track?.cover}
-            remote={track?.id.startsWith("sftp:")}
             title={track?.album ?? "♪"}
             artist={track?.artist}
           />
@@ -274,26 +277,6 @@ export function MiniPlayer() {
       <SeekBar key={track?.id} />
     </footer>
   );
-}
-
-function UpNext() {
-  const id = useMuse((s) => s.playback.queue[s.playback.index + 1]);
-  const [next, setNext] = useState<{ id: string; title: string }>();
-  useEffect(() => {
-    let active = true;
-    if (id)
-      void api
-        .getTracks([id])
-        .then((rows) => {
-          if (active && rows[0]) setNext({ id, title: rows[0].title });
-        })
-        .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [id]);
-  if (!id || next?.id !== id) return null;
-  return <p className="now-up-next">Up next · {next.title}</p>;
 }
 
 function Queue() {
@@ -427,8 +410,7 @@ function Queue() {
   );
 }
 export function NowPlayingScreen() {
-  const [tab, setTab] = useState<"playing" | "lyrics" | "visuals">("playing");
-  const [visualWide,setVisualWide]=useState(false);
+  const [visual, setVisual] = useState(false);
   const track = useMuse((s) => s.playback.current),
     context = useMuse((s) => s.context),
     revision = useMuse((s) => s.revision);
@@ -503,8 +485,16 @@ export function NowPlayingScreen() {
       useMuse.getState().fail(e);
     }
   }
+  const placeholder = (
+    <div className="now-placeholder" role="img" aria-label="No album artwork">
+      <Music2 aria-hidden="true" />
+    </div>
+  );
   return (
-    <article className={`now-page ${tab==="visuals"&&visualWide?"now-page--visual-wide":""}`} aria-label="Now Playing">
+    <article
+      className={`now-page ${visual ? "now-page--visual" : ""}`}
+      aria-label="Now Playing"
+    >
       {source && (
         <img
           key={source}
@@ -519,70 +509,87 @@ export function NowPlayingScreen() {
       )}
       <div className="now-atmosphere-overlay" aria-hidden="true" />
       <div className="now-main">
-        <div className="now-artwork" hidden={tab==="visuals"&&visualWide}>
-          <Cover
-            key={cover}
-            path={cover}
-            remote={track.id.startsWith("sftp:")}
-            title={track.album}
-            artist={track.artist}
-          />
-          {tab!=="playing" && <div className="now-caption"><div className="now-caption-title">{track.title}</div><div className="now-caption-artist">{track.artist}</div></div>}
-          <UpNext/>
+        <div className="now-stage">
+          <div className="now-left">
+            <div className="now-view">
+              {visual ? (
+                <VisualEffectsTab source={source} />
+              ) : (
+                <div className="now-artwork">
+                  {cover ? (
+                    <Cover
+                      key={cover}
+                      path={cover}
+                      title={track.album}
+                      artist={track.artist}
+                    />
+                  ) : (
+                    placeholder
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="now-information">
+              <div className="now-thumb" aria-hidden="true">
+                {cover ? (
+                  <Cover key={cover} path={cover} title={track.album} />
+                ) : (
+                  placeholder
+                )}
+              </div>
+              <div className="now-text">
+                <h1 className="now-title">{track.title}</h1>
+                <button
+                  className="text-link now-artist"
+                  onClick={() =>
+                    useMuse.getState().navigate("artist", track.artist)
+                  }
+                >
+                  {track.artist}
+                </button>
+                <div className="now-metadata">
+                  <button
+                    className="text-link now-album"
+                    onClick={() =>
+                      useMuse.getState().navigate("album", track.albumId)
+                    }
+                  >
+                    {track.album}
+                  </button>
+                  {[track.year, track.genre]
+                    .filter(Boolean)
+                    .map((value) => ` · ${value}`)
+                    .join("")}
+                </div>
+              </div>
+              <div className="now-actions">
+                <button
+                  className={`iconbtn favourite ${liked ? "active" : ""}`}
+                  aria-pressed={liked}
+                  aria-label={liked ? "Remove from favourites" : "Favourite"}
+                  title={liked ? "Remove from favourites" : "Favourite"}
+                  onClick={() => void favourite()}
+                >
+                  <Heart size={22} fill={liked ? "currentColor" : "none"} />
+                </button>
+                <button
+                  className="iconbtn"
+                  aria-label="Add to playlist"
+                  title="Add to playlist"
+                  onClick={() => setAdd(track.id)}
+                >
+                  <Plus size={22} />
+                </button>
+              </div>
+            </div>
+          </div>
+          <section className="now-lyrics" aria-label="Lyrics">
+            <LyricsPanel key={track.id} trackId={track.id} />
+          </section>
         </div>
-        <div className="now-information">
-          <div className="now-tabs" role="tablist" aria-label="Now Playing views">
-            {(["playing", "lyrics", "visuals"] as const).map(value => <button key={value} id={`now-tab-${value}`} role="tab" aria-selected={tab===value} aria-controls={`now-panel-${value}`} tabIndex={tab===value?0:-1} onClick={()=>setTab(value)} onKeyDown={event=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(event.key)){event.preventDefault();const values=["playing","lyrics","visuals"] as const;const next=event.key==="Home"?values[0]:event.key==="End"?values[2]:values[(values.indexOf(value)+(event.key==="ArrowRight"?1:2))%3];setTab(next);document.getElementById(`now-tab-${next}`)?.focus();}}}>{value==="playing"?"NOW PLAYING":value==="lyrics"?"LYRICS":"VISUAL EFFECTS"}</button>)}
-          </div>
-          <div className={`now-view-panels now-view-panels--${tab}`}>
-          <div id="now-panel-visuals" className="now-view-panel" role="tabpanel" hidden={tab!=="visuals"} aria-labelledby="now-tab-visuals">{tab==="visuals" && <VisualEffectsTab source={source} expanded={visualWide} onExpandedChange={setVisualWide}/>}</div>
-          <div id="now-panel-lyrics" className="now-view-panel" role="tabpanel" hidden={tab!=="lyrics"} aria-labelledby="now-tab-lyrics">{tab==="lyrics" && <LyricsPanel key={track.id} trackId={track.id} />}</div>
-          <div id="now-panel-playing" className="now-view-panel" role="tabpanel" hidden={tab!=="playing"} aria-labelledby="now-tab-playing">
-          <h1 className="now-title">{track.title}</h1>
-          <div className="now-artist">
-            <button
-              className="text-link"
-              onClick={() =>
-                useMuse.getState().navigate("artist", track.artist)
-              }
-            >
-              {track.artist}
-            </button>
-          </div>
-          <div className="now-album">
-            <button
-              className="text-link"
-              onClick={() =>
-                useMuse.getState().navigate("album", track.albumId)
-              }
-            >
-              {track.album}
-            </button>
-          </div>
-          <div className="now-metadata">
-            {[track.year, track.genre, duration(track.duration)]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
-          <div className="actions now-actions">
-            <button
-              className={`secondary ${liked ? "active" : ""}`}
-              aria-pressed={liked}
-              onClick={() => void favourite()}
-            >
-              <Heart size={15} fill={liked ? "currentColor" : "none"} />
-              {liked ? "Favourited" : "Favourite"}
-            </button>
-            <button className="secondary" onClick={() => setAdd(track.id)}>
-              Add to playlist
-            </button>
-          </div>
-          <div className="now-playback">
-            <SeekBar key={track.id} showTime />
-            <NowPlayingToolbar/>
-          </div>
-          </div>
-          </div>
+        <div className="now-playback">
+          <SeekBar key={track.id} showTime />
+          <NowPlayingToolbar visual={visual} onVisualChange={setVisual} />
         </div>
       </div>
       <div

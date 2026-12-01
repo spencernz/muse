@@ -30,3 +30,8 @@
 - `make typecheck` and `make lint` rerun before commit: passed.
 - `npm run bundle`: release `Muse.app` (`local.muse.player`) built and installed to `/Applications/Muse.app` at the user's request.
 - UI inspection in the desktop app at normal and narrow widths: not performed by the agent; the user is reviewing the installed build. Spec stays Implementing until that inspection is recorded.
+
+# Merge with main (2026-12-02)
+- `origin/main` shipped its own Now Playing redesign (`98fbdac`, `93950e0`, `1a56fa0`: lyrics beside artwork, visual toggle in the toolbar, small-window layout). At the user's choice, the merge keeps main's Now Playing layout and drops this cycle's tabbed layout, caption, Up next and wide visual mode.
+- Kept from this cycle: the Visual Effects controls (quiet mode buttons, colour swatches, settings popover with Energy and Shuffle effects, fading corner actions, hidden "Live audio" status) and the Chalk Zoo to Wave migration.
+- `make typecheck`, `make lint`: passed. `npx vitest run`: 24 files, 146 tests passed.

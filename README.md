@@ -11,30 +11,55 @@ npm run desktop
 
 Rust and Xcode are installed on this Mac. Build the independent offline application with `npm run bundle`, then open `src-tauri/target/release/bundle/macos/Muse.app`. The app needs no development server or cloud account. `npm run dev` is a UI preview only; native features require the desktop shell.
 
-Run these commands from the Muse repository root. Mac ARM64 is the verified target; other operating systems require their Tauri prerequisites and remain unvalidated.
+Run these commands from the Muse repository root. `npm run bundle` (or `make bundle`) builds `Muse.app` on macOS and a Debian package on Linux.
+
+### Ubuntu `.deb`
+
+Install the Tauri build prerequisites, Node.js and Rust once:
+
+```sh
+sudo apt install build-essential curl file pkg-config nodejs npm \
+  libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev \
+  librsvg2-dev libasound2-dev libdbus-1-dev
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+Then build and install:
+
+```sh
+npm ci
+npm run bundle
+sudo apt install ./src-tauri/target/release/bundle/deb/Muse_0.1.0_amd64.deb
+```
+
+Muse then appears in the application launcher. Remove it with `sudo apt remove muse`; your library data is kept. On Linux the native title bar is used instead of the macOS overlay, and AirPlay discovery is macOS-only.
 
 ## Use
 
 1. **Import music** selects one or more source folders. Muse reads tags and embedded artwork recursively, without changing source files. Changes are discovered through filesystem notifications and periodic reconciliation.
 2. **Library** browses Albums, Artists, Songs and Genres with sorting. Search uses a local full-text index. Double-click a track row, activate its title with the keyboard, or choose **Play album**.
-3. The persistent mini-player provides playback controls. **Now Playing** includes artwork, seeking, favourites and one control row: volume on the left, playback in the centre, then AirPlay and queue on the right. Click the volume icon for mute and the volume slider. Queue tracks can be played, moved or removed. Shuffle visits each queued track before repeating; repeat cycles Off → All → One.
+3. The persistent mini-player provides playback controls. **Now Playing** shows the artwork with the song details below it and synced lyrics beside it, then a full-width seek bar and one control row: volume on the left, playback in the centre, then the visualizer toggle, AirPlay and queue on the right. The visualizer button swaps the artwork for visual effects (Spectrum, Wave, Retro, Fire). Click a lyric line to jump to it. In small windows Now Playing shows a compact header, the lyrics (or the visualizer) and controls pinned to the bottom. Click the volume icon for mute and the volume slider. Queue tracks can be played, moved or removed. Shuffle visits each queued track before repeating; repeat cycles Off → All → One.
 4. Select tracks with checkboxes to add them to a playlist or queue. **Playlists** creates, renames and removes playlists. These actions do not change audio files.
 5. Pin albums or artists from their pages. **Edit tiles** on Home supports dragging, keyboard reorder, resizing and unpinning. Tile layouts persist in SQLite.
-6. **Settings → Local music folders** shows connected sources, scan status, and unreadable-file details. Disconnecting a drive marks its tracks unavailable while preserving metadata, favourites, playlists and history. Stopping a scan retains previous entries. **Remove folder** removes songs with no other source from the catalog, playlists, history and queue while keeping the original music files. Songs backed by another folder or SSH source remain; restarting also cleans up source-less records left by earlier folder removals.
+6. **Settings → Library** shows connected sources, scan status, and unreadable-file details. Disconnecting a drive marks its tracks unavailable while preserving metadata, favourites, playlists and history. Stopping a scan retains previous entries. **Remove folder** removes songs with no other source from the catalog, playlists, history and queue while keeping the original music files. Songs backed by another folder or SSH source remain; restarting also cleans up source-less records left by earlier folder removals.
 
 The sidebar and scrolling content share a charcoal canvas above a full-width player. Back, breadcrumbs, search and import are inside the content panel; Back follows this session's navigation history. At narrower window widths the sidebar becomes an icon rail and player controls wrap. Now Playing hides the footer and provides its own seeking, transport, mute, volume and queue controls using the same playback state and square-thumb sliders. Album edition/disc suffixes are separated for display without changing file tags. Cover-tinted blur extends behind the album header and contextual navigation, and fills immersive Now Playing content; sidebar and footer stay solid charcoal. Home artwork-tile captions appear on hover or keyboard focus (always visible on non-hover devices).
 
 Opening an album from an album grid emphasizes its artwork, scatters visible neighbors and carries a shared artwork clone to the detail hero. Back reverses the journey, restoring the grid's sort, scroll and keyboard focus. The native Web Animations API animates only content; reduced motion, unloaded artwork and unavailable source tiles use an immediate or brief fade fallback. Resize, scroll and unrelated navigation cancel temporary projections safely. No animation library is required.
 
-In **Music folders → Background playback**, choose **When closing the window → Keep running in background** to close the interface while listening. The default remains **Quit Muse**. Left-click the Muse tray/menu bar icon to return; right-click for **Show Muse**, **Play/Pause**, **Next**, **Previous** and **Quit Muse**. On Linux, use the tray menu’s **Show Muse** action (tray click events are not supported by Tauri). A tray host/desktop extension may be required on Linux. Explicit Quit always ends playback and exits. Muse never registers itself to start at login.
+In **Settings → General → Background playback**, choose **When closing the window → Keep running in background** to close the interface while listening. The default remains **Quit Muse**. Left-click the Muse tray/menu bar icon to return; right-click for **Show Muse**, **Play/Pause**, **Next**, **Previous** and **Quit Muse**. On Linux, use the tray menu’s **Show Muse** action (tray click events are not supported by Tauri). A tray host/desktop extension may be required on Linux. Explicit Quit always ends playback and exits. Muse never registers itself to start at login.
 
 The first background close sends a native notification, subject to OS notification settings (Windows requires an installed app for notifications). Queue, volume, position, shuffle and repeat remain owned by the existing native audio thread. Hidden webviews may be throttled without interrupting decoding, queue advancement or system media controls. Restoring publishes a fresh native playback snapshot. Reopening Muse uses the existing process/window; a normal relaunch after quitting restores the saved queue paused.
+
+**Settings** is grouped into **General** (appearance, closing the window), **Library** (local folders, files needing attention, remote music), **Intelligence** (music analysis, AI), **Shortcuts** and **About**. Use the arrow keys to move between categories.
+
+**Settings → General → Appearance** offers **System** (follow your device, the default), **Light** and **Dark**. The choice applies immediately, follows OS changes in System mode, and is remembered on this computer. Album colours get a light variant with the same contrast targets. Now Playing and the mini player stay dark so artwork stands out.
 
 Keyboard shortcuts outside fields/dialogs: Space play/pause; Left/Right seek five seconds; Command/Ctrl + Left/Right previous/next; Up/Down volume; S shuffle; R repeat; M mute. Native OS media commands are connected through Souvlaki; status is shown in Music folders.
 
 ## Storage and identity
 
-On macOS the SQLite database, user state and artwork cache live in `~/Library/Application Support/local.muse.player/`. Back up this directory to retain playlists, favourites, history, queue and tiles. Audio stays in its source folders. An isolated QA build uses a different app identifier and catalog.
+On macOS the SQLite database, user state and artwork cache live in `~/Library/Application Support/local.muse.player/`. On Linux they live in `~/.local/share/local.muse.player/`. Back up this directory to retain playlists, favourites, history, queue and tiles. Audio stays in its source folders. An isolated QA build uses a different app identifier and catalog.
 
 Scans compare file size and modification time and hash new/changed files. Byte-identical copies share a track; moves match by content hash; edits at the same path preserve identity. Missing/deleted files become unavailable instead of destroying user preferences. Symlinks inside selected folders are not followed. Missing tags fall back to filenames/folder names. No online guesses are made.
 
@@ -68,7 +93,7 @@ Tests use generated audio and temporary databases. They cover scanning, moves, d
 
 ## Remote music source (SSH / SFTP)
 
-Open **Settings → Remote music → Manage SSH / SFTP** to connect with an existing SSH key, verify the server fingerprint, browse folders read-only and save a music folder. Choose **Sync catalog** to index remote metadata/artwork, then play tracks with a cloud on the cover through the existing player. Audio stays on the server; local music remains available. See [SSH/SFTP setup and security](docs/sftp.md).
+Open **Settings → Library → Manage SSH / SFTP** to connect with an SSH password (saved in the system keyring) or an existing SSH key, verify the server fingerprint, browse folders read-only and save a music folder. Choose **Sync catalog** to index remote metadata/artwork, then play them through the existing player. Audio stays on the server; local music remains available. See [SSH/SFTP setup and security](docs/sftp.md).
 
 Plex is currently hidden from navigation and settings. Its implementation and stored configuration remain intact; see [Plex Phase 1 notes](docs/plex.md).
 

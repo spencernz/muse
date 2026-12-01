@@ -20,11 +20,11 @@
 .visual-energy{display:flex;flex-direction:column;gap:8px}.visual-energy input{width:100%}
 .visual-auto{display:flex;align-items:center;gap:8px;white-space:nowrap}.visual-auto input{width:16px;height:16px}
 .visual-options label{display:flex;align-items:center;gap:8px}.visual-options input[type=range]{width:76px;min-width:40px;height:20px}.visual-select{position:relative;display:inline-flex;min-width:0}.visual-select svg{position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none}.visual-options select{appearance:none;-webkit-appearance:none;border:1px solid #ffffff40;border-radius:0;background:#ffffff08;color:#f8f7fa;max-width:150px;padding:6px 28px 6px 10px;font-size:12px;line-height:20px;height:36px}.visual-options .visual-auto{margin-left:auto;white-space:nowrap}.visual-auto input{width:14px;height:14px}
-.now-tabs{flex-wrap:wrap;gap:20px}.now-tabs button{white-space:nowrap}
-@media(max-width:850px){.now-tabs{gap:12px}.now-tabs button{font-size:11px;letter-spacing:.12em}}
 
-.now-view-panel .visual-effects:not(.visual-effects--fullscreen){position:absolute;inset:0;height:auto}
-@media(max-width:600px){.now-view-panels{min-height:420px}}
+/* In Now Playing the visual takes the artwork's square slot, controls below it. */
+.now-view{aspect-ratio:1}
+.now-view .visual-effects{height:100%}
+.now-view .visual-stage{flex:1;min-height:0}
 .auto-sync-settings{margin-block:16px 24px}.auto-sync-settings label{display:flex;align-items:center;gap:8px}.auto-sync-settings input[type=checkbox]{width:16px;height:16px}.auto-sync-settings select{height:36px;padding:4px 8px}
 
 @media(prefers-reduced-motion:reduce){.visual-modes button,.visual-display-actions{transition:none}}
@@ -42,9 +42,5 @@ dialog.visual-effects--fullscreen{position:fixed;inset:0;width:100vw;height:100d
 .visual-effects--fullscreen .visual-stage{height:100%;min-height:0}
 .visual-effects--fullscreen .visual-controls,.visual-effects--fullscreen .visual-status{display:none}
 .visual-effects--fullscreen .visual-display-actions{top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
-.now-page--visual-wide .now-main{grid-template-columns:minmax(0,1fr);max-width:1800px;padding-inline:clamp(24px,5vw,96px)}
-.now-page--visual-wide .now-artwork[hidden]{display:none}
-.now-page--visual-wide .now-information{width:100%;max-width:none}
-.now-page--visual-wide .now-view-panels{min-height:clamp(380px,55vh,680px)}
-@media(max-width:600px){.visual-display-actions .iconbtn{width:44px;height:44px}.now-page--visual-wide .now-main{padding-inline:16px}}
+@media(max-width:600px){.visual-display-actions .iconbtn{width:44px;height:44px}}
 @media(max-width:600px){.visual-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.visual-modes button{min-height:44px;padding:0 4px}.visual-tools{margin-left:0}.visual-swatches button{width:32px;height:32px}.visual-settings .iconbtn{width:44px;height:44px}}
