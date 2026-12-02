@@ -16,13 +16,14 @@
   - Rust: parsing, rejection, allowlists, cache, Deezer fallback, miss retry, and the disabled state.
   - Frontend: hero states and the setting. The API mocks in the app, settings and SSH tests are updated.
 - [x] README describes the online lookup and how to turn it off.
-- [ ] Build, install and review with the user's library.
+- [x] Build and install. Review with the user's library: pending.
 
 # Validation
 - `make typecheck`, `make lint`, `npx vitest run`, `cargo test`.
 - One live request each to Wikipedia and Deezer for "Taylor Swift" confirmed the reply shapes. The real reply also showed album, wedding and discography pages next to the artist, which led to the work-page rejection.
 
 # Progress and decisions
+- Review feedback (2026-12-02): the top bar (back, breadcrumb, search, Import) should blend into the hero. The hero now extends up under the bar by a measured offset (`--artist-nav-offset`, from a `ResizeObserver` on the bar, which wraps to two rows in small windows), and the bar sits above it (`z-index: 2`). Over a photo, the bar's controls switch to light text on translucent dark fills through `.content:has(.artist-hero--photo)`.
 - Lookups run in Rust on the existing HTTPS-only, no-redirect client (`ai::client`), so the webview CSP stays closed to the network.
 - Network errors are not cached, so a lookup made offline is retried on the next visit.
 
@@ -31,3 +32,4 @@
 - `npx vitest run`: 21 files, 146 tests passed.
 - `cargo test`: all suites passed (the library suite has 62, including 5 new artist-info tests).
 - `cargo clippy`: not run; clippy is not installed for the toolchain (`nightly-2023-12-20`).
+- `npm run bundle`: passed. Installed to `/Applications/MiMu.app` from `main` at `2f17714` and relaunched.

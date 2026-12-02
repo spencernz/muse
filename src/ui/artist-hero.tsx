@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api, artwork, type ArtistInfo } from "../native";
 
 const initials = (name: string) =>
@@ -15,6 +15,23 @@ export function ArtistHero({ name, actions }: { name: string; actions?: ReactNod
   const [expanded, setExpanded] = useState(false);
   const [broken, setBroken] = useState<string>();
   const bioId = useId();
+  const hero = useRef<HTMLElement>(null);
+  // Extend the hero up under the page's top bar (back, breadcrumb, search, import): measure the bar,
+  // which wraps to two rows in small windows, and pull the hero up by exactly that much.
+  useLayoutEffect(() => {
+    const element = hero.current;
+    const content = element?.closest(".content");
+    const nav = content?.querySelector<HTMLElement>(".content-navigation");
+    if (!element || !content || !nav || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const offset = nav.getBoundingClientRect().bottom - content.getBoundingClientRect().top + content.scrollTop + (Number.parseFloat(getComputedStyle(nav).marginBottom) || 0);
+      element.style.setProperty("--artist-nav-offset", `${Math.max(0, Math.round(offset))}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     let active = true;
     setExpanded(false);
@@ -34,7 +51,7 @@ export function ArtistHero({ name, actions }: { name: string; actions?: ReactNod
   const info = loading ? null : loaded.info;
   const image = info?.image && broken !== info.image ? artwork(info.image) : undefined;
   return (
-    <header className={`artist-hero ${image ? "artist-hero--photo" : ""}`} aria-busy={loading}>
+    <header ref={hero} className={`artist-hero ${image ? "artist-hero--photo" : ""}`} aria-busy={loading}>
       {image && <img className="artist-hero-backdrop" src={image} alt="" aria-hidden="true" />}
       <div className="artist-hero-inner">
         <div className="artist-hero-portrait">
