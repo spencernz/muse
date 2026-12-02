@@ -186,7 +186,7 @@ impl Transport for HttpTransport {
             .map_err(|_| error(ErrorCode::Unreachable))?;
         let mut headers = HeaderMap::new();
         headers.insert("Accept", HeaderValue::from_static("application/json"));
-        headers.insert("X-Plex-Product", HeaderValue::from_static("Muse"));
+        headers.insert("X-Plex-Product", HeaderValue::from_static("MiMu"));
         headers.insert(
             "X-Plex-Version",
             HeaderValue::from_static(env!("CARGO_PKG_VERSION")),

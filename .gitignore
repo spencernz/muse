@@ -8,5 +8,3 @@ src-tauri/gen/
 .env.*
 !.env.example
 
-# Generated from the butterchurn-presets package on npm install
-src/visualizer/retro-presets.ts

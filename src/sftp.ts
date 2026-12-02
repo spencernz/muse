@@ -9,7 +9,7 @@ export interface SftpConfig {
   identityFile: string | null;
   /** Sign in with a password saved in the system keyring. */
   passwordAuth?: boolean;
-  /** Sent only when connecting; never returned by Muse. */
+  /** Sent only when connecting; never returned by MiMu. */
   password?: string;
 }
 export interface ServerKey {
@@ -106,7 +106,7 @@ export function sftpMessage(value: unknown): string {
       "SSH sign-in failed. Check your username and password, or that your public key is authorized. Unlock encrypted keys in your SSH agent.",
     password_missing: "Enter your SSH password and connect again.",
     credential_store:
-      "Muse could not use the system keyring for your SSH password. Unlock it and retry.",
+      "MiMu could not use the system keyring for your SSH password. Unlock it and retry.",
     key_file:
       "Choose a readable private key, not the .pub file. Restrict its permissions or unlock encrypted keys in your SSH agent.",
     host_key_changed:

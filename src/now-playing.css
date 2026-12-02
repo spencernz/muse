@@ -254,17 +254,19 @@
 }
 .now-queue {
   position: relative;
-  max-width: 1240px;
-  margin-inline: auto;
-  padding: 24px clamp(16px, 3vw, 40px) 40px;
+  max-width: none;
+  margin-inline: 0;
+  /* The queue's background spans the window; its rows line up with the 1400px content above. */
+  --now-gutter: max(clamp(16px, 4vw, 48px), calc((100% - 1400px) / 2 + clamp(16px, 4vw, 48px)));
+  padding: 24px var(--now-gutter) 40px;
   box-sizing: border-box;
 }
 .now-queue::before {
   content: "";
   position: absolute;
   top: 0;
-  left: clamp(16px, 3vw, 40px);
-  right: clamp(16px, 3vw, 40px);
+  left: var(--now-gutter);
+  right: var(--now-gutter);
   border-top: 1px solid #ffffff26;
 }
 .now-queue .filter-row {
@@ -330,14 +332,15 @@
 /* One transport row: volume | playback | AirPlay, queue. */
 .now-toolbar {
   display: grid;
-  grid-template-columns: minmax(44px, 1fr) auto minmax(96px, 1fr);
+  /* Equal side columns keep the transport centred: volume and visualizer | playback | output and queue. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   margin-top: 24px;
   width: 100%;
 }
 .now-toolbar .now-transport { margin-top: 0; gap: clamp(2px, .5vw, 12px); }
-.now-toolbar > .now-volume-popover { justify-self: start; }
+.now-toolbar-start { display: flex; justify-self: start; align-items: center; gap: 8px; }
 .now-toolbar-end { display: flex; justify-self: end; align-items: center; gap: 8px; }
 .now-toolbar .iconbtn { width: 44px; height: 44px; padding: 8px; }
 .now-toolbar .iconbtn svg { width: 22px; height: 22px; }
@@ -354,24 +357,23 @@
   width: min(260px, calc(100vw - 32px));
   padding: 12px;
   border: 1px solid var(--now-muted);
-  border-radius: 0;
+  border-radius: var(--muse-radius-lg);
   background: var(--now-background);
   box-shadow: 0 8px 24px #0005;
 }
 .now-volume-panel .volume { min-width: 0; flex: 1; width: auto; }
 .now-page.now-empty > .now-toolbar { width: calc(100% - 48px); margin: 0 24px 24px; }
 @media (max-width: 600px) {
-  .now-toolbar { grid-template-columns: 44px minmax(0, 1fr) 80px; gap: 2px; }
-  .now-toolbar-end { gap: 0; }
-  .now-toolbar-end .iconbtn { width: 40px; }
+  .now-toolbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 2px; }
+  .now-toolbar-start, .now-toolbar-end { gap: 0; }
+  .now-toolbar-start .iconbtn, .now-toolbar-end .iconbtn { width: 40px; }
   .now-toolbar .now-transport { gap: 0; }
   .now-toolbar .now-transport .iconbtn { width: 30px; }
   .now-toolbar .now-transport .playbtn { width: 52px; height: 52px; margin-inline: 2px; }
 }
 @media (max-width: 420px) {
-  .now-toolbar { grid-template-columns: 36px minmax(0, 1fr) 64px; }
-  .now-toolbar > .now-volume-popover > .iconbtn { width: 36px; }
-  .now-toolbar-end .iconbtn { width: 32px; padding: 5px; }
+  .now-toolbar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .now-toolbar-start .iconbtn, .now-toolbar-end .iconbtn { width: 32px; padding: 5px; }
   .now-toolbar .now-transport .iconbtn { width: 24px; padding: 2px; }
   .now-toolbar .now-transport .playbtn { width: 44px; height: 48px; margin-inline: 0; }
 }
@@ -425,12 +427,15 @@
   display: flex;
   flex-direction: column;
   gap: 40px;
-  max-width: 1120px;
+  /* Content, seek bar and controls grow with the window up to 1400px, centred. */
+  max-width: 1400px;
   margin-inline: auto;
   padding: 72px clamp(16px, 4vw, 48px) 32px;
   box-sizing: border-box;
 }
-.now-stage { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: clamp(40px, 6vw, 88px); align-items: center; }
+.now-stage { display: grid; grid-template-columns: minmax(280px, 520px) minmax(0, 1fr); gap: clamp(40px, 6vw, 88px); align-items: center; }
+/* The cover grows with the window but never pushes the controls off a short screen. */
+.now-view { width: min(100%, 56vh); }
 .now-left { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .now-view { min-width: 0; aspect-ratio: 1; }
 .now-view .now-artwork { height: 100%; }
@@ -456,7 +461,8 @@
 .now-page .now-toolbar .iconbtn.active,
 .now-page .now-actions .iconbtn.active { color: var(--now-accent); }
 
-.now-lyrics { position: relative; display: flex; flex-direction: column; min-width: 0; max-width: 600px; height: min(520px, 62vh); }
+.now-lyrics { position: relative; display: flex; flex-direction: column; min-width: 0; max-width: 720px; height: min(560px, 62vh); }
+@media (min-width: 1400px) { .lyric-line { font-size: 24px; } .lyric-line.current { font-size: 34px; } }
 .now-lyrics .lyrics-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; color: #ffffff80; font-size: 15px; }
 .now-lyrics .lyrics-scroll { flex: 1 1 0; height: auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-block: 30% 45%; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 78%, transparent); }
 .now-lyrics .lyrics-scroll::-webkit-scrollbar { display: none; }
@@ -472,12 +478,15 @@
 }
 /* Small windows: compact header, lyrics (or the visualizer) fill the middle, controls pinned below. */
 @media (max-width: 700px) {
-  .now-page .now-main { min-height: 100dvh; padding: 16px 16px 0; gap: 8px; }
+  .now-page .now-main { min-height: 100dvh; padding: 16px 20px 0; gap: 12px; }
+  /* On macOS the header starts below the window buttons, which sit over the top-left corner. */
+  .app--mac .now-page .now-main { padding-top: 44px; }
   .now-stage { display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 1; min-height: 0; }
   .now-left { display: contents; }
-  .now-information { order: 0; align-items: center; gap: 12px; padding-right: 64px; }
+  .now-information { order: 0; align-items: center; gap: 12px; padding-right: 64px; min-height: 64px; }
   /* Centre the 48px close button on the 64px header row (16px page padding + 8px). */
-  .app--now .window-actions { top: 24px; }
+  .app--now .window-actions { top: 24px; right: 20px; }
+  .app--mac.app--now .window-actions { top: 52px; }
   .now-thumb { display: block; width: 64px; height: 64px; flex-shrink: 0; }
   .now-thumb .artwork, .now-thumb .now-placeholder { width: 100%; height: 100%; }
   .now-thumb .art-text, .now-thumb .art-sub { display: none; }
@@ -493,15 +502,78 @@
   .now-lyrics { order: 2; flex: 1; height: auto; min-height: 240px; max-width: none; }
   .now-page--visual .now-lyrics { display: none; }
   /* Bleed through .now-main's 16px side padding so the bar's background reaches both window edges. */
-  .now-playback { position: sticky; bottom: 0; z-index: 2; margin-inline: -16px; padding: 12px 16px 16px; background: linear-gradient(transparent, var(--now-background) 35%); }
-  .now-toolbar { margin-top: 12px; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 0; }
+  .now-playback { position: sticky; bottom: 0; z-index: 2; margin-inline: -20px; padding: 12px 20px 16px; background: linear-gradient(transparent, var(--now-background) 35%); }
+  .now-toolbar { margin-top: 12px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0; }
   .now-toolbar-end { gap: 0; }
-  .now-toolbar-end .iconbtn, .now-toolbar > .now-volume-popover > .iconbtn { width: 36px; padding: 6px; }
+  .now-toolbar-start, .now-toolbar-end { gap: 0; }
+  .now-toolbar-start .iconbtn, .now-toolbar-end .iconbtn { width: 36px; padding: 6px; }
   .now-toolbar .now-transport { gap: 0; }
   .now-toolbar .now-transport .iconbtn { width: 34px; }
   .now-toolbar .now-transport .playbtn { width: 52px; height: 52px; margin-inline: 4px; }
-  .lyric-line { font-size: 19px; }
-  .lyric-line.current { font-size: 24px; }
+  /* Fewer, larger lines with room between them; the current line reads at a glance. */
+  .now-lyrics .lyrics-scroll { padding-block: 35% 50%; }
+  .lyric-line { font-size: 22px; font-weight: 600; line-height: 1.35; padding: 14px 0; }
+  .lyric-line.current { font-size: 28px; font-weight: 750; line-height: 1.25; }
+  .lyrics-plain { font-size: 20px; line-height: 1.8; }
 }
 .app--now .now-close.iconbtn { background: #ffffff14; border-color: transparent; }
 .app--now .now-close.iconbtn:hover { background: #ffffff26; border-color: transparent; }
+
+/* Visualizer on: the visual is the backdrop; title and controls float at the bottom; lyrics are optional and centred. */
+.now-page--visual .now-atmosphere-art,
+.now-page--visual .now-atmosphere-overlay,
+.now-page--visual .now-view { display: none; }
+/* The small cover stays beside the title in every window size. */
+.now-page--visual .now-thumb { display: block; width: 64px; height: 64px; flex-shrink: 0; align-self: center; border-radius: var(--muse-radius-md); overflow: hidden; box-shadow: 0 10px 26px -10px #000c; }
+.now-page--visual .now-thumb .artwork, .now-page--visual .now-thumb .now-placeholder { width: 100%; height: 100%; }
+.now-page--visual .now-thumb .art-text, .now-page--visual .now-thumb .art-sub { display: none; }
+.now-page--visual .now-information { align-items: center; gap: 16px; }
+.now-page--visual .now-main { position: relative; z-index: 1; min-height: 100dvh; justify-content: flex-end; padding-top: 96px; }
+.now-page--visual .now-stage { display: block; }
+.now-page--visual .now-left { max-width: min(560px, 100%); }
+.now-page--visual .now-title { text-shadow: 0 2px 16px #0009; }
+.now-page--visual .now-lyrics { display: none; }
+.now-page--visual.now-page--lyrics .now-lyrics {
+  display: flex; position: absolute; z-index: 1; left: 50%; top: 46%; transform: translate(-50%, -50%);
+  width: min(80%, 720px); max-width: none; height: min(52vh, 480px); text-align: center;
+}
+.now-page--visual.now-page--lyrics .lyric-line { text-align: center; text-shadow: 0 2px 18px #000a; }
+.now-page--visual.now-page--lyrics .lyrics-panel { align-items: center; }
+/* Idle or hidden (H): everything but the visual fades out; pointer, focus or a key brings it back. */
+.now-page--visual .now-information,
+.now-page--visual .now-playback,
+.now-page--visual .now-fade,
+.now-page--visual .now-lyrics,
+.app--now:has(.now-page--visual) .window-actions { transition: opacity 400ms ease; }
+.now-page--idle .now-information,
+.now-page--idle .now-playback,
+.now-page--idle .now-fade,
+.app--now:has(.now-page--idle) .window-actions { opacity: 0; pointer-events: none; }
+.now-page--hidden .now-lyrics { opacity: 0; pointer-events: none; }
+.now-page--idle .now-information:has(:focus-visible),
+.now-page--idle .now-playback:has(:focus-visible),
+.now-page--idle .now-fade:has(:focus-visible),
+.now-page--idle .now-fade:focus-visible,
+.app--now:has(.now-page--idle) .window-actions:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+@media (max-width: 700px) {
+  /* Small windows: cover and song info at the top, the visual dock right below them, lyrics in the middle, controls at the bottom. */
+  .now-page--visual .now-main { justify-content: flex-start; padding-top: 16px; }
+  .app--mac .now-page--visual .now-main { padding-top: 44px; }
+  .now-page--visual .now-left { max-width: none; }
+  .now-page--visual .now-information { padding-bottom: 64px; }
+  .now-page--visual .visual-dock { top: 96px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 40px); width: max-content; justify-content: center; }
+  .app--mac .now-page--visual .visual-dock { top: 124px; }
+  .now-page--visual.now-page--lyrics .now-lyrics { width: calc(100% - 40px); top: 56%; height: min(42vh, 360px); }
+  .now-page--visual .now-playback { margin-top: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .now-page--visual .now-information, .now-page--visual .now-playback, .now-page--visual .now-fade, .now-page--visual .now-lyrics { transition: none; }
+}
+/* The queue scrolls over the visual on a dark translucent layer, so its rows stay readable. */
+.now-page--visual .now-queue { position: relative; z-index: 1; background: linear-gradient(to bottom, #03040a00, #03040ab3 64px, #03040acc); border-top: 0; }
+.now-page--visual .now-queue .queue-row:hover { background: #ffffff14; }
+.now-page--visual .now-queue::before { display: none; }
+/* Favourite and Add to playlist sit right after the song details instead of drifting to the column edge. */
+.now-information { justify-content: flex-start; }
+.now-text { flex: 0 1 auto; }
+.now-information .now-actions { margin-left: 8px; }

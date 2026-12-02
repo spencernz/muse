@@ -115,7 +115,8 @@ export function App() {
       if (
         event.key !== "Escape" ||
         event.defaultPrevented ||
-        document.querySelector("dialog[open]")
+        // The inline visualizer is an always-open, non-modal dialog; only other open dialogs block Escape.
+        document.querySelector("dialog[open]:not(.visual-effects:not(.visual-effects--fullscreen))")
       )
         return;
       event.preventDefault();
@@ -163,7 +164,7 @@ export function App() {
         {page !== "now" && (
           <aside className="sidebar">
             <div className="brand">
-              muse<span>.</span>
+              mimu<span>.</span>
             </div>
             <nav className="nav" aria-label="Main navigation">
               {navs.map(([value, label, Icon]) => (

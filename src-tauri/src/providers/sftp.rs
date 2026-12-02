@@ -47,15 +47,15 @@ pub fn error(code: ErrorCode) -> SftpError {
     Protocol => "The server did not provide a supported SSH/SFTP connection.",
     Authentication => "SSH sign-in failed. Check the username and password, or that your public key is installed on the server. Unlock encrypted keys in your SSH agent.",
     KeyFile => "Choose a readable private key file, not its .pub file. Restrict its permissions or unlock encrypted keys in your SSH agent.",
-    HostKeyChanged => "The server key changed. Verify the new fingerprint with the server owner before resetting Muse's saved trust.",
+    HostKeyChanged => "The server key changed. Verify the new fingerprint with the server owner before resetting MiMu's saved trust.",
     ConfirmationExpired => "This server verification is no longer current. Connect again to get a fresh fingerprint.",
     NotConnected => "Connect to the SSH server first.",
     FolderUnavailable => "This folder is unavailable or unreadable. Check the remote folder path and account permissions.",
     PathOutsideRoot => "Choose a folder inside the selected music folder. Traversal and links outside it are not allowed.",
-    Storage => "Muse could not read or save its SSH connection settings. Check the app data folder and retry.",
+    Storage => "MiMu could not read or save its SSH connection settings. Check the app data folder and retry.",
     Busy => "An SSH operation is already running. Wait for it to finish.",
     PasswordMissing => "Enter your SSH password and connect again.",
-    CredentialStore => "Muse could not use the system keyring for your SSH password. Unlock it and retry; the password was not saved as plaintext.",
+    CredentialStore => "MiMu could not use the system keyring for your SSH password. Unlock it and retry; the password was not saved as plaintext.",
 }}
 }
 /// An SSH password held only in memory. It is never serialized, logged or returned over IPC.

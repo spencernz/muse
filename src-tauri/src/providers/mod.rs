@@ -51,14 +51,14 @@ pub fn error(code: ErrorCode) -> ProviderError {
         Unauthorized => "Plex rejected the saved credentials. Sign in again or replace the manual token.",
         InvalidResponse => "Plex returned an unexpected response. Check that this is a Plex Media Server.",
         ResponseTooLarge => "Plex returned too much data. Try again with a smaller library request.",
-        CredentialStore => "Muse could not access the system credential store. Unlock it and retry; credentials were not saved as plaintext.",
+        CredentialStore => "MiMu could not access the system credential store. Unlock it and retry; credentials were not saved as plaintext.",
         NotConnected => "Connect Plex and select a music library first.",
         SignInExpired => "Plex sign-in expired. Start signing in again.",
         SignInCancelled => "This sign-in is no longer active. Start signing in again.",
         Busy => "A Plex operation is already running. Wait for it to finish.",
         LibraryUnavailable => "The selected music library is no longer available. Choose a music library again.",
-        Storage => "Muse could not save the Plex selection. Check the app data folder and retry.",
-        Browser => "Muse could not open your browser. Retry opening Plex sign-in.",
+        Storage => "MiMu could not save the Plex selection. Check the app data folder and retry.",
+        Browser => "MiMu could not open your browser. Retry opening Plex sign-in.",
     }}
 }
 

@@ -82,7 +82,7 @@ export function AlbumInfoDialog({albumId,onClose}:{albumId:string;onClose:()=>vo
         <label htmlFor="album-info-year">Release year</label><input id="album-info-year" type="number" min={1800} max={2200} value={year} onChange={e=>setYear(e.target.value)} disabled={busy}/>
         <label htmlFor="album-info-genre">Genre</label><input id="album-info-genre" value={genre} onChange={e=>setGenre(e.target.value)} maxLength={512} disabled={busy}/>
         {preview.newCover && <label className="album-info-cover-choice"><input type="checkbox" checked={applyCover} onChange={e=>setApplyCover(e.target.checked)} disabled={busy}/>Update album cover</label>}
-        <p className="sub">Saved in Muse and kept through future syncs. Music files stay unchanged.</p>
+        <p className="sub">Saved in MiMu and kept through future syncs. Music files stay unchanged.</p>
       </>}
       <div className="actions">
         {preview && <button className="primary" disabled={busy||!title.trim()||!artist.trim()||(!!year&&(!Number.isInteger(Number(year))||Number(year)<1800||Number(year)>2200))} onClick={()=>void apply()}>Apply album info</button>}

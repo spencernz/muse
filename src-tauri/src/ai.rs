@@ -192,7 +192,7 @@ pub fn client() -> Result<Client> {
         .timeout(Duration::from_secs(35))
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent("Muse/0.1.0 (personal desktop music player)")
+        .user_agent("MiMu/0.1.0 (personal desktop music player)")
         .build()
         .map_err(|_| "Cannot initialise metadata networking.".into())
 }

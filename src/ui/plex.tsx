@@ -291,7 +291,7 @@ export function PlexScreen() {
           Plex account
         </h2>
         <p className="sub">
-          Sign in through your browser. Muse stores credentials in your system
+          Sign in through your browser. MiMu stores credentials in your system
           credential store.
         </p>
         <div className="actions">
@@ -323,7 +323,7 @@ export function PlexScreen() {
             <p role="status" className="sub">
               {checking
                 ? "Checking Plex sign-in…"
-                : "Complete sign-in in your browser, then return to Muse."}
+                : "Complete sign-in in your browser, then return to MiMu."}
             </p>
             <div className="actions">
               <button
@@ -469,7 +469,7 @@ export function PlexScreen() {
               {verification.tracks.total.toLocaleString()} tracks
             </p>
             <p className="sub">
-              Muse verified a small metadata sample. Plex browsing and playback
+              MiMu verified a small metadata sample. Plex browsing and playback
               are coming in a later phase.
             </p>
           </div>

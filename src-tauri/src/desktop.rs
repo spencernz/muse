@@ -44,7 +44,7 @@ pub fn set_close_behavior(
 ) -> Result<()> {
     if behavior == CloseBehavior::Background && !app.state::<Desktop>().tray_available {
         return Err(
-            "The system tray is unavailable. Keep Quit Muse selected and restart Muse to retry."
+            "The system tray is unavailable. Keep Quit MiMu selected and restart MiMu to retry."
                 .into(),
         );
     }
@@ -90,10 +90,12 @@ fn activate_at(app: &AppHandle, anchor: Option<(tauri::PhysicalPosition<f64>, ta
             "mini-player",
             tauri::WebviewUrl::App("index.html?mini=1".into()),
         )
-        .title("Muse mini player")
+        .title("MiMu mini player")
         .inner_size(380., 200.)
         .resizable(false)
         .decorations(false)
+        // Transparent so the page can draw the window's rounded corners.
+        .transparent(true)
         .always_on_top(true)
         .skip_taskbar(true)
         .visible(false)
@@ -329,8 +331,8 @@ fn hide_to_background(window: &Window) {
             .unwrap_or(false)
     {
         match app.notification().builder()
-                    .title("Muse is still running")
-                    .body("Your music keeps playing in the background. Use the Muse tray or menu bar icon to show Muse or quit.")
+                    .title("MiMu is still running")
+                    .body("Your music keeps playing in the background. Use the MiMu tray or menu bar icon to show MiMu or quit.")
                     .show() {
                     Ok(()) => { let _ = state.db.set_setting("background-notice-shown", &true); }
                     Err(error) => eprintln!("Background notification unavailable: {error}"),
@@ -342,18 +344,18 @@ pub fn setup(app: &mut tauri::App) {
     #[cfg(target_os = "macos")]
     crate::mac_fullscreen::apply(false);
     let result = (|| -> tauri::Result<()> {
-        let show_item = MenuItem::with_id(app, "muse-show", "Show Muse", true, None::<&str>)?;
+        let show_item = MenuItem::with_id(app, "muse-show", "Show MiMu", true, None::<&str>)?;
         let toggle = MenuItem::with_id(app, "muse-toggle", "Play/Pause", true, None::<&str>)?;
         let next = MenuItem::with_id(app, "muse-next", "Next", true, None::<&str>)?;
         let previous = MenuItem::with_id(app, "muse-previous", "Previous", true, None::<&str>)?;
-        let quit = MenuItem::with_id(app, "muse-quit", "Quit Muse", true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "muse-quit", "Quit MiMu", true, None::<&str>)?;
         let separator = PredefinedMenuItem::separator(app)?;
         let menu = Menu::with_items(
             app,
             &[&show_item, &toggle, &next, &previous, &separator, &quit],
         )?;
         let mut builder = TrayIconBuilder::with_id("muse-tray")
-            .tooltip("Muse")
+            .tooltip("MiMu")
             .menu(&menu)
             .show_menu_on_left_click(false)
             .on_menu_event(|app, event| match event.id().as_ref() {
@@ -381,6 +383,14 @@ pub fn setup(app: &mut tauri::App) {
                     activate_at(tray.app_handle(), Some((position, rect)));
                 }
             });
+        // macOS draws menu bar icons as templates: a single-colour m and dot that the system tints for light and dark menu bars.
+        #[cfg(target_os = "macos")]
+        {
+            builder = builder
+                .icon(tauri::include_image!("icons/tray-template.png"))
+                .icon_as_template(true);
+        }
+        #[cfg(not(target_os = "macos"))]
         if let Some(icon) = app.default_window_icon() {
             builder = builder.icon(icon.clone());
         }
@@ -437,7 +447,7 @@ mod tests {
         assert!(finish_pending_hide(&pending, false));
         assert!(!finish_pending_hide(&pending, false));
         pending.store(true, Ordering::Release);
-        pending.store(false, Ordering::Release); // Show Muse cancels the pending close.
+        pending.store(false, Ordering::Release); // Show MiMu cancels the pending close.
         assert!(!finish_pending_hide(&pending, false));
     }
     #[test]

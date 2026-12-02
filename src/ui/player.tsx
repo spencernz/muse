@@ -24,6 +24,7 @@ import { api, artwork } from "../native";
 import { useMuse } from "../store";
 import type { Track } from "../types";
 import { VisualEffectsTab } from "./visual-effects";
+import { loadPreferences, savePreferences } from "../visualizer/preferences";
 import { LyricsPanel } from "./lyrics";
 import { Cover, Empty, Heading } from "./shared";
 import { duration } from "../format";
@@ -49,12 +50,39 @@ function revealQueue() {
   queue.focus({ preventScroll: true });
 }
 
+/** Decorative ring around Now Playing's play button that fills as the track plays. */
+function PlayProgressRing() {
+  const position = useMuse((s) => s.playback.position),
+    length = useMuse((s) => s.playback.current?.duration ?? 0);
+  const progress = length ? Math.min(100, Math.max(0, (position / length) * 100)) : 0;
+  return (
+    <span
+      className="play-ring-track"
+      aria-hidden="true"
+      style={{ "--play-progress": `${progress}%` } as CSSProperties}
+    />
+  );
+}
 export function Transport({ expanded = false }: { expanded?: boolean }) {
   const playing = useMuse((s) => s.playback.playing),
     shuffle = useMuse((s) => s.playback.shuffle),
     repeat = useMuse((s) => s.playback.repeat),
     hasTrack = useMuse((s) => !!s.playback.current),
     control = useMuse((s) => s.control);
+  const play = (
+    <button
+      className="playbtn"
+      aria-label={playing ? "Pause" : "Play"}
+      disabled={!hasTrack}
+      onClick={() => void control({ action: "toggle" })}
+    >
+      {playing ? (
+        <Pause size={17} fill="currentColor" />
+      ) : (
+        <Play size={17} fill="currentColor" />
+      )}
+    </button>
+  );
   return (
     <div
       className={`controls ${expanded ? "now-transport" : ""}`}
@@ -77,18 +105,14 @@ export function Transport({ expanded = false }: { expanded?: boolean }) {
       >
         <SkipBack size={19} fill="currentColor" />
       </button>
-      <button
-        className="playbtn"
-        aria-label={playing ? "Pause" : "Play"}
-        disabled={!hasTrack}
-        onClick={() => void control({ action: "toggle" })}
-      >
-        {playing ? (
-          <Pause size={17} fill="currentColor" />
-        ) : (
-          <Play size={17} fill="currentColor" />
-        )}
-      </button>
+      {expanded ? (
+        <span className="play-ring">
+          {hasTrack && <PlayProgressRing />}
+          {play}
+        </span>
+      ) : (
+        play
+      )}
       <button
         className="iconbtn"
         aria-label="Next track"
@@ -221,16 +245,28 @@ function VolumePopover() {
 }
 function NowPlayingToolbar({visual,onVisualChange}:{visual?:boolean;onVisualChange?:(value:boolean)=>void}) {
   return <div className="now-toolbar" role="group" aria-label="Now Playing controls">
-    <VolumePopover/>
+    <div className="now-toolbar-start">
+      <VolumePopover/>
+      {onVisualChange&&<button className={`iconbtn ${visual?"active":""}`} aria-label="Visualizer" title={visual?"Hide visualizer":"Show visualizer"} aria-pressed={!!visual} onClick={()=>onVisualChange(!visual)}><AudioLines size={22}/></button>}
+    </div>
     <Transport expanded/>
     <div className="now-toolbar-end">
-      {onVisualChange&&<button className={`iconbtn ${visual?"active":""}`} aria-label="Visualizer" title={visual?"Hide visualizer":"Show visualizer"} aria-pressed={!!visual} onClick={()=>onVisualChange(!visual)}><AudioLines size={22}/></button>}
       <AudioOutputButton/>
       <button className="iconbtn" aria-label="Open playback queue" onClick={revealQueue}><ListMusic size={22}/></button>
     </div>
   </div>;
 }
 
+/** Elapsed and total time for the player bar, whose seek bar sits on its top edge without labels. */
+function PlaybackTime() {
+  const position = useMuse((s) => s.playback.position),
+    length = useMuse((s) => s.playback.current?.duration ?? 0);
+  return (
+    <span className="time player-time">
+      {length ? `${duration(Math.min(position, length))} / ${duration(length)}` : duration(position)}
+    </span>
+  );
+}
 export function MiniPlayer() {
   const track = useMuse((s) => s.playback.current),
     expanded = useMuse((s) => s.page === "now"),
@@ -260,7 +296,7 @@ export function MiniPlayer() {
         </button>
         <Transport />
         <div className="player-side">
-          <span className="time">{duration(track?.duration ?? 0)}</span>
+          <PlaybackTime />
           <VolumeControl />
           <AudioOutputButton />
           <button
@@ -409,8 +445,40 @@ function Queue() {
     </section>
   );
 }
+/** With the visualizer on, the title, controls and dock fade after 3 seconds without pointer or keyboard activity. */
+function useIdle(active: boolean) {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setIdle(false);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(true), 3000);
+    };
+    const events = ["pointermove", "pointerdown", "keydown", "focusin", "wheel"] as const;
+    for (const name of events) document.addEventListener(name, wake, { passive: true });
+    wake();
+    return () => {
+      clearTimeout(timer);
+      for (const name of events) document.removeEventListener(name, wake);
+    };
+  }, [active]);
+  return idle;
+}
+
 export function NowPlayingScreen() {
   const [visual, setVisual] = useState(false);
+  const [visualLyrics, setVisualLyrics] = useState(() => loadPreferences().lyrics);
+  const [uiHidden, setUiHidden] = useState(false);
+  const idle = useIdle(visual);
+  function changeVisualLyrics(value: boolean) {
+    setVisualLyrics(value);
+    savePreferences({ ...loadPreferences(), lyrics: value });
+  }
   const track = useMuse((s) => s.playback.current),
     context = useMuse((s) => s.context),
     revision = useMuse((s) => s.revision);
@@ -492,9 +560,24 @@ export function NowPlayingScreen() {
   );
   return (
     <article
-      className={`now-page ${visual ? "now-page--visual" : ""}`}
+      className={[
+        "now-page",
+        visual && "now-page--visual",
+        visual && visualLyrics && "now-page--lyrics",
+        visual && (idle || uiHidden) && "now-page--idle",
+        visual && uiHidden && "now-page--hidden",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-label="Now Playing"
     >
+      {visual && (
+        <VisualEffectsTab
+          lyrics={visualLyrics}
+          onLyricsChange={changeVisualLyrics}
+          onToggleHidden={() => setUiHidden((value) => !value)}
+        />
+      )}
       {source && (
         <img
           key={source}
@@ -512,22 +595,18 @@ export function NowPlayingScreen() {
         <div className="now-stage">
           <div className="now-left">
             <div className="now-view">
-              {visual ? (
-                <VisualEffectsTab source={source} />
-              ) : (
-                <div className="now-artwork">
-                  {cover ? (
-                    <Cover
-                      key={cover}
-                      path={cover}
-                      title={track.album}
-                      artist={track.artist}
-                    />
-                  ) : (
-                    placeholder
-                  )}
-                </div>
-              )}
+              <div className="now-artwork">
+                {cover ? (
+                  <Cover
+                    key={cover}
+                    path={cover}
+                    title={track.album}
+                    artist={track.artist}
+                  />
+                ) : (
+                  placeholder
+                )}
+              </div>
             </div>
             <div className="now-information">
               <div className="now-thumb" aria-hidden="true">
@@ -589,7 +668,13 @@ export function NowPlayingScreen() {
         </div>
         <div className="now-playback">
           <SeekBar key={track.id} showTime />
-          <NowPlayingToolbar visual={visual} onVisualChange={setVisual} />
+          <NowPlayingToolbar
+              visual={visual}
+              onVisualChange={(value) => {
+                setVisual(value);
+                setUiHidden(false);
+              }}
+            />
         </div>
       </div>
       <div

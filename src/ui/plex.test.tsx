@@ -214,7 +214,7 @@ it("opens native account sign-in, polls, discovers servers and permits explicit 
   await act(async () => {});
   expect(providers.openAuth).toHaveBeenCalledWith(11);
   expect(
-    screen.getByText("Complete sign-in in your browser, then return to Muse."),
+    screen.getByText("Complete sign-in in your browser, then return to MiMu."),
   ).toBeVisible();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(2000);

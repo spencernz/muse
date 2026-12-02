@@ -31,7 +31,7 @@ const blank: SftpConfig = {
 type SignIn = "password" | "agent" | "file";
 const signInHelp: Record<SignIn, string> = {
   password:
-    "Use the SSH account password from the server owner. Muse saves it in your system keyring, not in its library.",
+    "Use the SSH account password from the server owner. MiMu saves it in your system keyring, not in its library.",
   agent:
     "Your friend adds your public key to the server. Keep the private key on this computer. For an encrypted key, unlock it in your SSH agent first.",
   file:
@@ -52,7 +52,7 @@ function AutomaticSync(){
  const [settings,setSettings]=useState<import('../sftp').AutoSync|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);
  useEffect(()=>{let active=true;void sftp.autoSync().then(value=>{if(active)setSettings(value);}).catch(()=>{if(active)setError("Could not load automatic sync settings. Reopen this page to retry.");});return()=>{active=false;};},[]);
  async function save(value:import('../sftp').AutoSync){setBusy(true);setError(null);try{setSettings(await sftp.saveAutoSync(value));}catch{setError("Could not save automatic sync. Try again.");}finally{setBusy(false);}}
- return <div className="auto-sync-settings"><div className="actions"><label><input type="checkbox" checked={settings?.enabled??false} disabled={!settings||busy} onChange={event=>{if(settings)void save({...settings,enabled:event.target.checked});}}/> Sync automatically</label><label>Check every <select aria-label="Automatic sync interval" value={settings?.intervalMinutes??15} disabled={!settings||busy} onChange={event=>{if(settings)void save({...settings,intervalMinutes:Number(event.target.value)});}}>{[5,15,30,60].map(value=><option key={value} value={value}>{value} minutes</option>)}</select></label></div><p className="sub">While Muse runs, check for new and changed music. Unchanged files are skipped; audio stays on the server.</p>{error&&<p role="alert" className="provider-error">{error}</p>}</div>;
+ return <div className="auto-sync-settings"><div className="actions"><label><input type="checkbox" checked={settings?.enabled??false} disabled={!settings||busy} onChange={event=>{if(settings)void save({...settings,enabled:event.target.checked});}}/> Sync automatically</label><label>Check every <select aria-label="Automatic sync interval" value={settings?.intervalMinutes??15} disabled={!settings||busy} onChange={event=>{if(settings)void save({...settings,intervalMinutes:Number(event.target.value)});}}>{[5,15,30,60].map(value=><option key={value} value={value}>{value} minutes</option>)}</select></label></div><p className="sub">While MiMu runs, check for new and changed music. Unchanged files are skipped; audio stays on the server.</p>{error&&<p role="alert" className="provider-error">{error}</p>}</div>;
 }
 export function SftpScreen() {
   const [sync, setSync] = useState<RemoteSyncStatus | null>(null);

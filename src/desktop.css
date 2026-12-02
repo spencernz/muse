@@ -75,7 +75,7 @@ input {
   padding: 10px 24px;
   color: var(--muse-muted);
   font-size: 12px;
-  border-radius: 0;
+  border-radius: var(--muse-radius-sm);
 }
 .settings-button:hover,
 .settings-button.active {
@@ -170,7 +170,7 @@ input {
   min-width: 0;
   position: relative;
   overflow: hidden;
-  border-radius: 0;
+  border-radius: var(--muse-radius-md);
 }
 .tile-cell.medium {
   grid-column: span 2;
@@ -248,7 +248,7 @@ input {
   background: var(--muse-control);
   color: var(--muse-text);
   border: 1px solid var(--muse-line-strong);
-  border-radius: 0;
+  border-radius: var(--muse-radius-sm);
   min-width: 0;
   max-width: 100%;
   font-size: 11px;
@@ -318,7 +318,7 @@ input {
 .sort-label select {
   padding: 8px;
   border: 1px solid var(--muse-line-strong);
-  border-radius: 0;
+  border-radius: var(--muse-radius-sm);
   background: var(--muse-control);
   color: var(--muse-text-soft);
   font-size: 12px;
@@ -628,7 +628,7 @@ input {
   justify-content: flex-end;
   padding: 18px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--muse-radius-md);
   text-align: left;
   position: relative;
   overflow: hidden;
@@ -677,7 +677,7 @@ dialog {
   width: min(480px, calc(100vw - 32px));
   overflow: auto;
   border: 1px solid var(--muse-line-strong);
-  border-radius: 0;
+  border-radius: var(--muse-radius-lg);
   background: var(--muse-dialog);
   color: var(--muse-text);
   padding: 22px;
@@ -709,7 +709,7 @@ dialog::backdrop {
   background: var(--muse-control);
   color: var(--muse-text);
   border: 1px solid var(--muse-line-strong);
-  border-radius: 0;
+  border-radius: var(--muse-radius-sm);
   padding: 11px;
   font-size: 13px;
   width: 100%;
@@ -1070,7 +1070,7 @@ ul.scan-issues {
   padding: 0;
   border: 1px solid var(--muse-control-border);
   background: transparent;
-  border-radius: 0;
+  border-radius: 50%;
 }
 .close-preferences input:checked {
   background: var(--muse-accent);

@@ -29,7 +29,7 @@ export function Cover({
       ) : (
         <>
           <div className="art-text">{title || <Disc3 />}</div>
-          <div className="art-sub">{artist || "muse"}</div>
+          <div className="art-sub">{artist || "mimu"}</div>
         </>
       )}
     </div>

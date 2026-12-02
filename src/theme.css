@@ -23,6 +23,12 @@
   --muse-accent: #eeeeee;
   --muse-on-accent: #111111;
   --muse-favourite: #e5484d;
+  /* Rounded geometry, shared by both schemes. */
+  --muse-radius-xs: 4px;
+  --muse-radius-sm: 8px;
+  --muse-radius-md: 12px;
+  --muse-radius-lg: 16px;
+  --muse-radius-pill: 999px;
 }
 
 :root[data-theme="light"] {

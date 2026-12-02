@@ -125,7 +125,7 @@ export const useMuse = create<MuseState>((set, get) => ({
     if (get().importing) return;
     if (!native) {
       set({
-        error: "Launch the Muse desktop app to select local music folders.",
+        error: "Launch the MiMu desktop app to select local music folders.",
       });
       return;
     }
@@ -164,7 +164,7 @@ export async function initialize() {
     useMuse.setState({
       loading: false,
       error:
-        "Muse uses native audio and filesystem access. Run the desktop app with npm run desktop.",
+        "MiMu uses native audio and filesystem access. Run the desktop app with npm run desktop.",
     });
     return;
   }

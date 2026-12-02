@@ -72,7 +72,7 @@ input:focus-visible {
   color: var(--muse-muted);
   text-align: left;
   padding: 11px 12px;
-  border-radius: 0;
+  border-radius: var(--muse-radius-sm);
   font-size: 13px;
 }
 .nav button:hover,
@@ -117,7 +117,7 @@ input:focus-visible {
   background: var(--muse-control);
   border: 1px solid var(--muse-line);
   color: var(--muse-text);
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
   padding: 9px 12px;
   width: 220px;
   outline: none;
@@ -131,7 +131,7 @@ input:focus-visible {
   background: color-mix(in srgb, var(--muse-accent) 16%, var(--muse-canvas));
   color: var(--muse-accent);
   font-size: 12px;
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
   padding: 10px 13px;
 }
 .content {
@@ -181,7 +181,7 @@ input:focus-visible {
   transition:
     transform 0.17s,
     filter 0.17s;
-  border-radius: 0;
+  border-radius: var(--muse-radius-md);
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -295,7 +295,7 @@ input:focus-visible {
 .cover {
   aspect-ratio: 1;
   width: 100%;
-  border-radius: 0;
+  border-radius: var(--muse-radius-md);
   overflow: hidden;
   transition: transform 0.16s;
 }
@@ -324,7 +324,7 @@ input:focus-visible {
 .pill {
   padding: 8px 13px;
   border: 1px solid var(--muse-line-strong);
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
   background: var(--muse-control);
   color: var(--muse-text-soft);
   font-size: 12px;
@@ -357,7 +357,7 @@ input:focus-visible {
   background: var(--muse-accent);
   color: var(--muse-on-accent);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
   font-weight: 700;
   padding: 11px 17px;
   font-size: 12px;
@@ -367,7 +367,7 @@ input:focus-visible {
   background: var(--muse-control);
   color: var(--muse-text-soft);
   padding: 10px 14px;
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
   font-size: 12px;
 }
 .actions {
@@ -421,7 +421,7 @@ input:focus-visible {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
-  border-radius: 0;
+  border-radius: var(--muse-radius-sm);
   overflow: hidden;
 }
 .track-meta {
@@ -467,7 +467,7 @@ input:focus-visible {
   width: 35px;
   height: 35px;
   font-size: 16px;
-  border-radius: 0;
+  border-radius: 50%;
 }
 .time {
   font-size: 11px;
@@ -498,7 +498,7 @@ input:focus-visible {
   color: var(--muse-muted);
   padding: 45px 22px;
   text-align: center;
-  border-radius: 0;
+  border-radius: var(--muse-radius-md);
 }
 .notice {
   font-size: 12px;
@@ -507,7 +507,7 @@ input:focus-visible {
   border: 1px solid
     color-mix(in srgb, var(--muse-accent) 40%, var(--muse-canvas));
   padding: 11px 14px;
-  border-radius: 0;
+  border-radius: var(--muse-radius-md);
   margin-bottom: 15px;
 }
 .responsive-toggle {

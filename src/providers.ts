@@ -105,7 +105,7 @@ export function providerMessage(value: unknown): string {
     response_too_large:
       "Plex returned too much data. Try the connection again.",
     credential_store:
-      "Unlock your system credential store and retry. Muse will not save credentials as plaintext.",
+      "Unlock your system credential store and retry. MiMu will not save credentials as plaintext.",
     not_connected: "Connect Plex and select a music library first.",
     sign_in_expired: "Plex sign-in expired. Start signing in again.",
     sign_in_cancelled:

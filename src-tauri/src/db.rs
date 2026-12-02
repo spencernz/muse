@@ -33,7 +33,7 @@ impl Db {
             .map_err(|e| e.to_string())?;
         if version > 3 {
             return Err(
-                "This catalog was created by a newer Muse version. Please update Muse to open it."
+                "This catalog was created by a newer MiMu version. Please update MiMu to open it."
                     .into(),
             );
         }

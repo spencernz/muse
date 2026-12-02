@@ -188,7 +188,7 @@ export function PlaylistScreen() {
       {deleting && (
         <Dialog title="Delete playlist?" onClose={() => setDeleting(false)}>
           <p className="sub">
-            Remove “{playlist.name}” from Muse? Your music files and other
+            Remove “{playlist.name}” from MiMu? Your music files and other
             playlists are kept.
           </p>
           <div className="actions">

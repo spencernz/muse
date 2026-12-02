@@ -1,14 +1,20 @@
-import type { ColourTheme, Palette } from "./types";
-export function paletteFor(theme:ColourTheme, album:string):Palette {
- if(theme==="aurora")return ["#35e6cf","#986aff","#f46fbb"];
- if(theme==="ember")return ["#ff632f","#bf264e","#ffe39b"];
- if(theme==="ice")return ["#3d8cff","#55dfef","#e1f8ff"];
- if(theme==="mono")return ["#a9b2bb","#727c88","#ffffff"];
- const hex=album.replace("#","");const n=Number.parseInt(hex,16);
- if(!/^[0-9a-f]{6}$/i.test(hex))return ["#b9c3cb","#777e8a","#f1f2f4"];
- const r=(n>>16)&255,g=(n>>8)&255,b=n&255;
- const mix=(amount:number)=>"#"+[r,g,b].map(v=>Math.round(v+(255-v)*amount).toString(16).padStart(2,"0")).join("");
- return [album,mix(.2),mix(.7)];
+import type { Palette } from "./types";
+const hex = (h: number, s: number, l: number) => {
+ const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+ const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+ return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+};
+/** A vivid, harmonious split-complementary mix (deep base to silky highlight) so colour bands stand out richly without harsh RGB clashes. */
+export function randomPalette(random: () => number = Math.random): Palette {
+ const h = random() * 360, dir = random() < 0.5 ? 1 : -1;
+ return [
+  hex(h, 0.86, 0.46),
+  hex((h + dir * 55 + 360) % 360, 0.88, 0.54),
+  hex((h + dir * 185 + 360) % 360, 0.88, 0.58),
+  hex((h + dir * 240 + 360) % 360, 0.85, 0.68),
+ ];
 }
-export function rgb(hex:string):[number,number,number]{const n=parseInt(hex.slice(1),16);return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];}
-export function alpha(hex:string,opacity:number){return `${hex}${Math.round(Math.max(0,Math.min(1,opacity))*255).toString(16).padStart(2,"0")}`;}
+export function rgb(colour: string): [number, number, number] {
+ const n = Number.parseInt(colour.slice(1), 16);
+ return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}

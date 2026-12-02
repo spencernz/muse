@@ -46,11 +46,16 @@
 }
 
 .nav,.settings-button {
-  margin-inline: -16px;
+  margin-inline: 0;
+}
+
+/* Selected and hovered items sit on a pill inset from the sidebar edges; collapsed, a rounded square. */
+.nav button,.settings-button {
+  border-radius: var(--muse-radius-pill);
 }
 
 .nav button {
-  padding: 12px 32px;
+  padding: 12px 16px;
   min-height: 48px;
   gap: 16px;
   color: var(--muse-muted);
@@ -65,11 +70,11 @@
 .nav button.active {
   color: var(--muse-accent);
   background: var(--muse-raised);
-  box-shadow: inset 3px 0 var(--muse-accent);
+  box-shadow: none;
 }
 
 .settings-button {
-  padding: 12px 32px;
+  padding: 12px 16px;
   gap: 16px;
   font-size: 14px;
 }
@@ -203,7 +208,7 @@
   width: 100%;
   min-width: 0;
   flex-shrink: 0;
-  padding: 12px 24px 8px;
+  padding: 14px 24px;
   background: var(--muse-player);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -247,6 +252,46 @@
   color: var(--muse-on-accent);
   width: 40px;
   height: 40px;
+}
+
+/* The seek bar is the player's top edge: a thin line in place of the border, thicker on hover. */
+.player {
+  position: relative;
+  border-top: 0;
+}
+.player > .seek-control {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  gap: 0;
+}
+.player > .seek-control .progress {
+  height: 14px;
+  margin: 0;
+}
+.player > .seek-control .progress::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 0;
+  background: linear-gradient(to right, var(--range-accent) 0 var(--range-progress, 0%), var(--muse-line-strong) var(--range-progress, 0%) 100%);
+  transition: height 140ms ease;
+}
+.player > .seek-control .progress::-webkit-slider-thumb {
+  margin-top: -5.5px;
+}
+.player > .seek-control .progress:is(:hover, :focus-visible, :active)::-webkit-slider-runnable-track {
+  height: 5px;
+}
+.player > .seek-control .progress:is(:hover, :focus-visible, :active)::-webkit-slider-thumb {
+  margin-top: -4.5px;
+}
+.player > .seek-control .progress:disabled {
+  opacity: 1;
+}
+.player-time {
+  white-space: nowrap;
 }
 
 .player .iconbtn.active {
@@ -333,11 +378,12 @@
     font-size: 28px;
   }
   .sidebar .nav,.sidebar .settings-button {
-    margin-inline: -8px;
+    margin-inline: 0;
   }
   .sidebar .nav button,.sidebar .settings-button {
     padding: 12px;
     justify-content: center;
+    border-radius: var(--muse-radius-md);
   }
   .sidebar .nav button span,.sidebar .settings-button span,.player .player-side .time {
     display: none;
@@ -367,37 +413,42 @@
   .content-navigation .breadcrumb {
     display: block;
   }
+  /* Two rows: cover, title and controls; then the seek bar with both times, and volume, output and queue under the controls. */
   .player {
-    padding: 8px 16px 4px;
+    display: grid;
+    grid-template-columns: 44px minmax(0,1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px 16px 10px;
   }
   .player-main {
-    grid-template-columns: 36px minmax(0,1fr) auto;
-    gap: 8px 12px;
+    display: contents;
   }
   .player .thumb {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
   .player .controls {
     grid-column: 3;
     grid-row: 1;
     gap: 4px;
   }
-  .player .controls .iconbtn {
-    width: 28px;
-  }
   .player .player-side {
-    grid-column: 2 / -1;
+    grid-column: 1 / -1;
+    grid-row: 2;
     justify-content: flex-end;
+    gap: 4px;
   }
-  .player .player-side .volume {
-    width: 96px;
-  }
-  .player .player-side .time {
+  .player .player-side > .time {
     display: block;
     margin-right: auto;
+    font-size: 11px;
+  }
+  .player .player-side .volume {
+    width: 72px;
   }
   .player .player-side .iconbtn {
+    width: 32px;
     height: 32px;
   }
 }
@@ -415,19 +466,22 @@
     font-size: 12px;
     padding-inline: 8px;
   }
-  .player-main {
-    grid-template-columns: 32px minmax(0,1fr);
+  /* Narrowest: controls get their own row, and the seek bar spans the full width above volume, output and queue. */
+  .player {
+    grid-template-columns: 40px minmax(0,1fr);
   }
   .player .thumb {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
   }
   .player .controls {
     grid-column: 1 / -1;
     grid-row: 2;
+    justify-content: center;
   }
   .player .player-side {
     grid-column: 1 / -1;
+    grid-row: 3;
   }
   .player .controls .iconbtn {
     width: 40px;
@@ -442,7 +496,7 @@
   height: 48px;
   min-width: 48px;
   border: 1px solid transparent;
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
   background: transparent;
 }
 
@@ -564,7 +618,7 @@
   background: var(--muse-raised);
   color: var(--muse-text);
   border: 1px solid var(--muse-control-border);
-  border-radius: 0;
+  border-radius: var(--muse-radius-sm);
   font-size: 14px;
 }
 
@@ -704,5 +758,5 @@
 
 /* Shared control geometry; native exit joins page tools outside Now Playing. */
 .window-actions { position: absolute; top: 16px; right: 16px; z-index: 30; display: flex; align-items: center; gap: 8px; }
-.native-fullscreen-exit { width: 48px; height: 48px; min-width: 48px; border: 1px solid transparent; border-radius: 0; background: transparent; color: inherit; }
+.native-fullscreen-exit { width: 48px; height: 48px; min-width: 48px; border: 1px solid transparent; border-radius: var(--muse-radius-pill); background: transparent; color: inherit; }
 .native-fullscreen-exit:hover { background: var(--muse-raised); border-color: var(--muse-muted); }

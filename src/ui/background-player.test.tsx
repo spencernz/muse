@@ -22,14 +22,14 @@ it("controls the shared player, updates favourite, and restores/dismisses the fu
  await user.click(screen.getByRole("button",{name:"Add to favourites"}));
  expect(api.favourite).toHaveBeenCalledWith(track.id,true);
  await waitFor(()=>expect(screen.getByRole("button",{name:"Remove from favourites"})).toHaveAttribute("aria-pressed","true"));
- await user.click(screen.getByRole("button",{name:"Open Muse"}));expect(api.showMainWindow).toHaveBeenCalledOnce();
+ await user.click(screen.getByRole("button",{name:"Open MiMu"}));expect(api.showMainWindow).toHaveBeenCalledOnce();
  await user.keyboard("{Escape}");expect(api.hideMiniPlayer).toHaveBeenCalledOnce();
  act(()=>useMuse.setState({playback:{...emptyPlayback,current:{...track,id:"two",title:"Next song"}}}));
  expect(screen.getByText("Next song")).toBeVisible();expect(screen.getByRole("button",{name:"Play"})).toBeVisible();
 });
 it("offers the full app when no track is loaded",()=>{
  useMuse.setState({playback:emptyPlayback});render(<BackgroundPlayer/>);
- expect(screen.getByText("Nothing playing")).toBeVisible();expect(screen.getByRole("button",{name:"Play"})).toBeDisabled();expect(screen.getByRole("button",{name:"Open Muse"})).toBeEnabled();
+ expect(screen.getByText("Nothing playing")).toBeVisible();expect(screen.getByRole("button",{name:"Play"})).toBeDisabled();expect(screen.getByRole("button",{name:"Open MiMu"})).toBeEnabled();
 });
 
 it("updates blurred background artwork on track changes and removes it without a cover",()=>{

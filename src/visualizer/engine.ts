@@ -1,39 +1,106 @@
-import {audioAnalyzer} from './audio-analyzer';
-import {AtmosphericRenderer} from './gpu';
-import {CanvasEffects} from './effects';
-import {RetroRenderer} from './retro';
-import {renderSize} from './render-quality';
-import type {Palette,VisualPreferences} from './types';
+import { audioAnalyzer } from "./audio-analyzer";
+import { randomPalette, rgb } from "./palettes";
+import { useMuse } from "../store";
+import { renderSize } from "./render-quality";
+import { AtmosphereRenderer } from "./renderer";
+import { VisualSignals } from "./signals";
+import { modes, type Palette, type VisualPreferences } from "./types";
+
+/* Colours and pattern seed are kept per song outside the engine, so remounting mid-song (switching apps, minimising) keeps them. */
+const looks = new Map<string, { palette: Palette; seed: number }>();
+function lookFor(track: string | undefined) {
+ const key = track ?? "";
+ let look = looks.get(key);
+ if (!look) { look = { palette: randomPalette(), seed: Math.random() * 10 }; looks.set(key, look); if (looks.size > 64) looks.delete(looks.keys().next().value!); }
+ return look;
+}
+
+/* Fixed, tuned settings: the user asked for no settings panel. */
+const FORCE = 1.45, FLOW = 1, TRAILS = 0.78, SOFTNESS = 0.35, SMOOTHING = 0.25;
+export function fogDecay(mode: VisualPreferences["mode"], dt: number) {
+ const perFrame = mode === "mist" ? 0.955 + TRAILS * 0.032 : 0.94 + TRAILS * 0.055;
+ return Math.pow(perFrame, Math.max(0, dt) * 60);
+}
+
+/** Runs the visual: one animation loop, audio shaping, adaptive resolution and a calm fallback without WebGL. */
 export class VisualizerEngine {
- private fade=1;private frame=0;private last=0;private time=0;private quality=1;private slow=0;private fast=0;private gpu:AtmosphericRenderer|undefined;private gpuFailed=false;private retro:RetroRenderer|undefined;private effects=new CanvasEffects();private context:CanvasRenderingContext2D;private observer:ResizeObserver;private width=1;private height=1;private destroyed=false;private message:string|null=null;
- constructor(private canvas:HTMLCanvasElement,private atmosphere:HTMLCanvasElement,private preferences:VisualPreferences,private palette:Palette,private reduced:boolean,private fallback:()=>void,private diagnostic:(message:string|null)=>void=()=>{}){
-  const context=canvas.getContext('2d',{alpha:true});if(!context)throw new Error('Canvas unavailable');this.context=context;
-  this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas);this.resize();this.frame=requestAnimationFrame(this.draw);
+ private renderer: AtmosphereRenderer | undefined; private frame = 0; private last = 0; private time = 0; private quality = 1; private slow = 0; private fast = 0;
+ private signals = new VisualSignals(SMOOTHING); private fft = new Uint8Array(64); private seed: number; private observer: ResizeObserver; private destroyed = false; private fallbackCanvas: HTMLCanvasElement | undefined; private interval = 1 / 60;
+ private palette: Palette; private colours: [number, number, number][]; private target: [number, number, number][]; private track: string | undefined; private stopTrack: () => void;
+ constructor(private canvas: HTMLCanvasElement, private preferences: VisualPreferences, private reduced: boolean, private onFallback: () => void) {
+  // Each song gets a fresh random colour mix; the visual blends into it.
+  this.track = useMuse.getState().playback.current?.id;
+  const look = lookFor(this.track); this.palette = look.palette; this.seed = look.seed; this.colours = this.palette.map(rgb); this.target = this.colours.map((c) => [...c] as [number, number, number]);
+  this.stopTrack = useMuse.subscribe((state) => { const id = state.playback.current?.id; if (id !== this.track) { this.track = id; this.palette = lookFor(id).palette; this.target = this.palette.map(rgb); if (!this.renderer) this.paintFallback(); } });
+  try { this.renderer = new AtmosphereRenderer(canvas); } catch { this.renderer = undefined; }
+  this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(canvas); this.resize();
+  if (!this.renderer) { this.paintFallback(); this.onFallback(); return; }
+  this.frame = requestAnimationFrame(this.draw);
  }
- private report=(message:string|null)=>{if(this.message!==message){this.message=message;this.diagnostic(message);}};
- update(preferences:VisualPreferences,palette:Palette,reduced:boolean){const changed=preferences.effect!==this.preferences.effect;if(changed&&!reduced)this.fade=0;
-  if(changed||reduced!==this.reduced){this.retro?.dispose();this.retro=undefined;this.report(null);}
-  this.preferences=preferences;this.palette=palette;this.reduced=reduced;if(changed){this.effects.dispose();this.effects=new CanvasEffects();this.quality=1;this.slow=this.fast=0;this.resize();}
+ update(preferences: VisualPreferences, reduced: boolean) {
+  const changed = preferences.mode !== this.preferences.mode;
+  this.preferences = preferences; this.reduced = reduced;
+  if (changed) this.renderer?.clear();
+  if (!this.renderer) this.paintFallback();
  }
- private resize(){const bounds=this.canvas.getBoundingClientRect();this.width=Math.max(1,bounds.width);this.height=Math.max(1,bounds.height);const size=renderSize(this.width,this.height,window.devicePixelRatio||1,this.quality,this.preferences.effect);this.canvas.width=size.width;this.canvas.height=size.height;this.context.setTransform(size.ratio,0,0,size.ratio,0,0);this.context.imageSmoothingEnabled=true;this.context.imageSmoothingQuality='high';
-  const fire=this.preferences.effect==='fire';this.atmosphere.width=fire?size.width:1;this.atmosphere.height=fire?size.height:1;this.retro?.resize(this.width,this.height,this.quality);
+ private resize() {
+  const bounds = this.canvas.getBoundingClientRect();
+  const size = renderSize(bounds.width, bounds.height, window.devicePixelRatio || 1, this.quality);
+  if (this.renderer) { try { this.renderer.resize(size.width, size.height); } catch { this.fail(); } }
+  else this.paintFallback();
  }
- private draw=(now:number)=>{
-  if(this.destroyed)return;this.frame=requestAnimationFrame(this.draw);const signal=audioAnalyzer.processor.signals,effect=this.preferences.effect;const minFrame=this.reduced?80:signal.live?15:100;
-  if(now-this.last<minFrame)return;const dt=Math.min(.1,(now-this.last)/1000||.016);this.last=now;audioAnalyzer.processor.step(dt);if(!this.reduced&&signal.live)this.time+=dt;
-  this.fade=Math.min(1,this.fade+dt*7);this.canvas.style.opacity=String(this.fade);this.atmosphere.style.opacity=String(this.fade);
-  const start=performance.now(),atmospheric=effect==='fire';
-  if(atmospheric&&!this.gpu&&!this.gpuFailed){try{this.gpu=new AtmosphericRenderer(this.atmosphere);}catch{this.gpuFailed=true;this.fallback();}}
-  let gpu=atmospheric&&!!this.gpu;this.atmosphere.style.visibility=gpu?'visible':'hidden';
-  if(gpu){try{this.gpu!.draw(effect,this.time,signal,this.palette,this.preferences.intensity,this.reduced);}catch{this.gpu?.dispose();this.gpu=undefined;this.gpuFailed=true;gpu=false;this.atmosphere.style.visibility='hidden';this.fallback();}}
-  let retro=false;
-  if(effect==='retro'&&!this.reduced){this.retro??=new RetroRenderer(this.canvas,this.report);this.retro.resize(this.width,this.height,this.quality);retro=this.retro.draw(dt,signal.live,audioAnalyzer.processor.pcm);}
-  if(effect==='retro'&&this.reduced)this.report('Reduced motion · calm Spectrum');
-  if(retro){this.context.clearRect(0,0,this.width,this.height);}else this.effects.draw(effect==='retro'?'spectrum':effect,{ctx:this.context,width:this.width,height:this.height,time:this.time,dt,signals:signal,palette:this.palette,intensity:effect==='retro'?1:this.preferences.intensity,reduced:this.reduced,quality:this.quality},gpu);
-  const cost=performance.now()-start;
-  // Measure both JS draw cost and delivered frames (GPU load can stall the next RAF).
-  if(cost>22||(!this.reduced&&signal.live&&dt>.026)){this.fast=0;if(++this.slow>45&&this.quality>.3){this.quality=Math.max(.3,this.quality*.8);this.slow=0;this.resize();}}
-  else {this.slow=Math.max(0,this.slow-1);if(cost<9&&dt<.021&&++this.fast>600&&this.quality<1){this.quality=Math.min(1,this.quality*1.1);this.fast=0;this.resize();}}
+ private fail() { this.renderer?.dispose(); this.renderer = undefined; cancelAnimationFrame(this.frame); this.paintFallback(); this.onFallback(); }
+ /** The WebGL canvas cannot also give a 2D context, so the calm fallback draws on its own canvas laid over it. */
+ private paintFallback() {
+  if (!this.fallbackCanvas) {
+   const canvas = document.createElement("canvas"); canvas.setAttribute("aria-hidden", "true"); canvas.className = "visual-fallback";
+   this.canvas.parentElement?.appendChild(canvas); this.fallbackCanvas = canvas;
+  }
+  const canvas = this.fallbackCanvas, bounds = this.canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(bounds.width)); canvas.height = Math.max(1, Math.round(bounds.height));
+  const context = canvas.getContext("2d"); if (!context) return;
+  const [a, b, c] = this.palette; const { width, height } = canvas;
+  const gradient = context.createRadialGradient(width * 0.5, height * 0.45, 0, width * 0.5, height * 0.5, Math.max(width, height) * 0.7);
+  gradient.addColorStop(0, `${c}55`); gradient.addColorStop(0.45, `${b}33`); gradient.addColorStop(1, "#03040a");
+  context.fillStyle = "#03040a"; context.fillRect(0, 0, width, height); context.fillStyle = gradient; context.fillRect(0, 0, width, height);
+  context.fillStyle = `${a}22`; context.fillRect(0, 0, width, height);
+ }
+ private draw = (now: number) => {
+  if (this.destroyed || !this.renderer) return;
+  this.frame = requestAnimationFrame(this.draw);
+  const elapsed = this.last ? (now - this.last) / 1000 : 1 / 60;
+  // While paused, idle or with reduced motion, about 12 frames a second is plenty and saves the battery.
+  const calm = this.reduced || !audioAnalyzer.processor.signals.live;
+  if (calm && elapsed < 0.08) return;
+  const dt = Math.min(0.1, elapsed); this.last = now;
+  // Track the display's own frame interval so a 30 Hz screen is not mistaken for a slow GPU.
+  if (!calm) this.interval = Math.min(0.05, this.interval + (dt - this.interval) * (dt < this.interval ? 0.2 : 0.002));
+  const processor = audioAnalyzer.processor; processor.step(dt);
+  const s = processor.signals, live = s.live, gain = this.reduced ? 0.2 : 1;
+  this.time += dt * (this.reduced ? 0.15 : 1);
+  const t = this.time;
+  this.signals.step(dt, live ? { bass: s.bass, mid: s.mids, high: s.treble } : { bass: 0, mid: 0, high: 0 }, gain, FLOW);
+  for (let i = 0; i < 64; i++) {
+   if (live) this.fft[i] = Math.round(Math.max(0, Math.min(1, s.spectrum[i])) * 255);
+   else { const n = i / 64; this.fft[i] = Math.round((Math.sin(n * 10 - t * 1.6) * 0.5 + 0.5) * 34 * (1 - n * 0.7)); }
+  }
+  const idleBass = live ? 0 : 0.14 + 0.06 * Math.sin(t * 1.1);
+  const idleMid = live ? 0 : 0.11 + 0.05 * Math.cos(t * 0.85);
+  const idleHigh = live ? 0 : 0.08 + 0.04 * Math.sin(t * 1.5);
+  const mode = this.preferences.mode, blend = 1 - Math.exp(-dt / 0.35);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) this.colours[i][j] += (this.target[i][j] - this.colours[i][j]) * blend;
+  try {
+   this.renderer.draw({
+    mode: modes.indexOf(mode) as 0 | 1 | 2, time: t, dt,
+    bass: Math.max(this.signals.bass, idleBass) * gain, mid: Math.max(this.signals.mid, idleMid) * gain, high: Math.max(this.signals.high, idleHigh) * gain, kick: this.signals.kick * gain,
+    phase: this.signals.flowPhase, seed: this.seed, gain, decay: fogDecay(mode, dt), force: FORCE, flow: FLOW, softness: SOFTNESS,
+    center: [0.5 + 0.22 * Math.sin(t * 0.37), 0.5 + 0.14 * Math.cos(t * 0.29)], colours: this.colours, fft: this.fft,
+   });
+  } catch { this.fail(); return; }
+  // Drop resolution after sustained slow frames; restore it after a long smooth stretch.
+  if (calm) return;
+  if (dt > this.interval * 1.5) { this.fast = 0; if (++this.slow > 90 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality * 0.8); this.slow = 0; this.resize(); } }
+  else { this.slow = Math.max(0, this.slow - 1); if (dt < this.interval * 1.15 && ++this.fast > 600 && this.quality < 1) { this.quality = Math.min(1, this.quality * 1.15); this.fast = 0; this.resize(); } }
  };
- dispose(){this.destroyed=true;cancelAnimationFrame(this.frame);this.observer.disconnect();this.gpu?.dispose();this.retro?.dispose();this.effects.dispose();this.canvas.width=this.canvas.height=1;this.atmosphere.width=this.atmosphere.height=1;}
+ dispose() { this.stopTrack(); this.destroyed = true; cancelAnimationFrame(this.frame); this.observer.disconnect(); this.renderer?.dispose(); this.renderer = undefined; this.fallbackCanvas?.remove(); }
 }

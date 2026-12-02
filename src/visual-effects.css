@@ -1,46 +1,41 @@
-/* Visual Effects share the existing, fixed-height Now Playing content well. */
-.visual-effects{display:flex;flex-direction:column;height:100%;min-height:0;gap:12px;overflow:visible}
-.visual-stage{position:relative;flex:1;min-height:180px;background:#080b11;overflow:hidden}
+/* Visualizer as Now Playing's backdrop: the canvas fills the page; the dock floats at the top. */
+/* Sticky with a negative bottom margin: the visual stays in view while Now Playing and its queue scroll over it. */
+dialog.visual-effects{position:sticky;top:0;z-index:auto;display:block;width:100%;height:100dvh;max-width:none;max-height:none;margin:0 0 -100dvh;padding:0;border:0;color:inherit;background:#03040a;overflow:visible}
+.visual-stage{position:absolute;inset:0;overflow:hidden;background:#03040a;border-radius:0}
 .visual-stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.visual-status{position:absolute;left:12px;bottom:10px;font-size:11px;letter-spacing:.04em;color:#d4d7de;background:#080b1199;padding:3px 5px;max-width:calc(100% - 24px)}
-.visual-controls{flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px}
-.visual-modes{display:flex;gap:4px}.visual-modes button{font-size:13px;min-height:36px;padding:0 14px;min-width:0;border:1px solid transparent;border-radius:0;background:transparent;color:var(--now-muted);transition:color 160ms,background 160ms,border-color 160ms}
-.visual-modes button[aria-pressed=true]{color:#f8f7fa;border-color:#f8f7fa66;background:#f8f7fa1f}
-.visual-modes button:hover{background:#ffffff12;color:#f8f7fa}
-.visual-tools{display:flex;align-items:center;gap:12px;margin-left:auto}
-.visual-swatches{display:flex;gap:6px}
-.visual-swatches button{width:28px;height:28px;min-height:0;padding:0;border:2px solid #f8f7fa33;border-radius:0}
-.visual-swatches button[aria-checked=true]{border-color:#f8f7fa}
-.visual-swatches button:hover{border-color:#f8f7fa99}
-.visual-swatches button:focus-visible,.visual-settings .iconbtn:focus-visible{outline:2px solid var(--now-accent);outline-offset:2px}
-.visual-settings{position:relative}
-.visual-settings .iconbtn{width:36px;height:36px;padding:0;display:grid;place-items:center;border:1px solid #f8f7fa40;border-radius:0;background:transparent;color:#f8f7fa}
-.visual-settings .iconbtn[aria-expanded=true],.visual-settings .iconbtn:hover{background:#ffffff1f}
-.visual-settings-panel{position:absolute;z-index:30;right:0;bottom:calc(100% + 8px);width:min(260px,calc(100vw - 32px));box-sizing:border-box;padding:16px;display:flex;flex-direction:column;gap:14px;border:1px solid var(--now-muted);background:var(--now-background);box-shadow:0 8px 24px #0005;font-size:13px;color:#f8f7facc}
-.visual-energy{display:flex;flex-direction:column;gap:8px}.visual-energy input{width:100%}
-.visual-auto{display:flex;align-items:center;gap:8px;white-space:nowrap}.visual-auto input{width:16px;height:16px}
-.visual-options label{display:flex;align-items:center;gap:8px}.visual-options input[type=range]{width:76px;min-width:40px;height:20px}.visual-select{position:relative;display:inline-flex;min-width:0}.visual-select svg{position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none}.visual-options select{appearance:none;-webkit-appearance:none;border:1px solid #ffffff40;border-radius:0;background:#ffffff08;color:#f8f7fa;max-width:150px;padding:6px 28px 6px 10px;font-size:12px;line-height:20px;height:36px}.visual-options .visual-auto{margin-left:auto;white-space:nowrap}.visual-auto input{width:14px;height:14px}
+/* Soft dark fades keep the floating title, controls and centred lyrics readable. */
+.visual-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,#03040a99 0%,#03040a5c 12%,#03040a2e 24%,#03040a0d 34%,#03040a00 44%)}
+.visual-status{font-size:11px;letter-spacing:.04em;color:#d4d7de;padding:0 10px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.visual-display-error{position:absolute;z-index:4;left:20px;top:56px;max-width:calc(100% - 40px);background:#151515dd;padding:8px 12px;border-radius:var(--muse-radius-sm);color:#fff;font-size:14px}
 
-/* In Now Playing the visual takes the artwork's square slot, controls below it. */
-.now-view{aspect-ratio:1}
-.now-view .visual-effects{height:100%}
-.now-view .visual-stage{flex:1;min-height:0}
+.visual-dock{position:absolute;z-index:3;top:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:5px;max-width:calc(100% - 200px);border-radius:var(--muse-radius-pill);background:#12131acc;border:1px solid #ffffff1f}
+.visual-dock-divider{width:1px;height:20px;background:#ffffff1f;margin-inline:4px;flex:none}
+.visual-modes{display:flex;gap:2px}
+.visual-modes button,.visual-lyrics{font-size:13px;min-height:34px;padding:0 14px;white-space:nowrap;border:1px solid transparent;border-radius:var(--muse-radius-pill);background:transparent;color:#f8f7fab3;transition:color 160ms,background-color 160ms,border-color 160ms}
+.visual-modes button:hover,.visual-lyrics:hover{background:#ffffff12;color:#f8f7fa}
+.visual-modes button[aria-pressed=true],.visual-lyrics[aria-pressed=true]{color:#f8f7fa;border-color:#f8f7fa66;background:#f8f7fa1f}
+.visual-dock .iconbtn{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;background:transparent;color:#f8f7fa}
+.visual-dock .iconbtn:hover{background:#ffffff1a}
+.visual-dock button:focus-visible{outline:2px solid var(--now-accent);outline-offset:2px}
+
+/* Fullscreen promotes the same canvas into the top layer without remounting it. */
+dialog.visual-effects--fullscreen{position:fixed;inset:0;width:100vw;height:100dvh!important;margin:0;background:#03040a;overflow:hidden}
+.visual-effects--fullscreen::backdrop{background:#03040a}
+.visual-effects--fullscreen .visual-stage::after,.visual-effects--fullscreen .visual-status{display:none}
+.visual-display-actions{position:absolute;z-index:3;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));opacity:.55;transition:opacity 160ms}
+.visual-display-actions:hover,.visual-display-actions:focus-within{opacity:1}
+.visual-display-actions .iconbtn{width:44px;height:44px;border:0;border-radius:50%;background:#0d0e16b3;color:#f8f7fa}
+.visual-display-actions .iconbtn:focus-visible{outline:2px solid var(--now-accent);outline-offset:2px}
+
 .auto-sync-settings{margin-block:16px 24px}.auto-sync-settings label{display:flex;align-items:center;gap:8px}.auto-sync-settings input[type=checkbox]{width:16px;height:16px}.auto-sync-settings select{height:36px;padding:4px 8px}
 
-@media(prefers-reduced-motion:reduce){.visual-modes button,.visual-display-actions{transition:none}}
-
-/* Promote the existing canvas container into the top layer without remounting it. */
-dialog.visual-effects{position:relative;width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:inherit;background:transparent}
-.visual-display-actions{position:absolute;top:8px;right:8px;display:flex;gap:4px;z-index:2;opacity:.55;transition:opacity 160ms}
-.visual-effects:hover .visual-display-actions,.visual-display-actions:focus-within,.visual-effects--fullscreen .visual-display-actions{opacity:1}
-.visual-display-actions .iconbtn{width:40px;height:40px;border:1px solid transparent;background:transparent;color:#f8f7fa;border-radius:0}
-.visual-display-actions .iconbtn:hover{background:#ffffff1a;border-color:#ffffff40}
-.visual-display-actions .iconbtn:focus-visible{outline:2px solid var(--now-accent);outline-offset:2px}
-.visual-display-error{position:absolute;z-index:3;left:12px;top:8px;max-width:calc(100% - 120px);background:#151515dd;padding:8px;color:#fff;font-size:14px}
-dialog.visual-effects--fullscreen{position:fixed;inset:0;width:100vw;height:100dvh!important;margin:0;gap:0;background:#080b11;overflow:hidden}
-.visual-effects--fullscreen::backdrop{background:#080b11}
-.visual-effects--fullscreen .visual-stage{height:100%;min-height:0}
-.visual-effects--fullscreen .visual-controls,.visual-effects--fullscreen .visual-status{display:none}
-.visual-effects--fullscreen .visual-display-actions{top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
-@media(max-width:600px){.visual-display-actions .iconbtn{width:44px;height:44px}}
-@media(max-width:600px){.visual-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.visual-modes button{min-height:44px;padding:0 4px}.visual-tools{margin-left:0}.visual-swatches button{width:32px;height:32px}.visual-settings .iconbtn{width:44px;height:44px}}
+@media(max-width:760px){
+ .visual-dock{max-width:calc(100% - 120px);flex-wrap:wrap;justify-content:center;border-radius:var(--muse-radius-lg)}
+ .visual-dock-divider{display:none}
+ .visual-modes button,.visual-lyrics{padding:0 10px;font-size:12px}
+}
+@media(max-width:520px){.visual-modes button{max-width:92px;overflow:hidden;text-overflow:ellipsis}}
+@media(prefers-reduced-motion:reduce){.visual-modes button,.visual-lyrics,.visual-display-actions{transition:none}}
+/* The status live region stays in the accessibility tree so changes are announced; it takes no space while empty. */
+.visual-status--empty{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.visual-fallback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

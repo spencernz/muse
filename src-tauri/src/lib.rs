@@ -372,7 +372,7 @@ pub fn run() {
             providers::sftp_commands::sftp_forget_host
         ])
         .build(tauri::generate_context!())
-        .expect("Muse could not start")
+        .expect("MiMu could not start")
         .run(|app, event| match event {
             tauri::RunEvent::ExitRequested { .. } => desktop::save_playback(app),
             #[cfg(target_os = "macos")]

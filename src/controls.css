@@ -1,0 +1,191 @@
+/* Pebble playback controls: quiet circular icon buttons around a lit, round play button.
+   Loaded last so it settles sizes set by the layout files; button boxes stay square so they stay circles. */
+.controls {
+  --control-accent: var(--album-accent, var(--muse-accent));
+  --control-on-accent: var(--album-on-accent, var(--muse-on-accent));
+}
+.now-transport {
+  --control-accent: var(--now-accent);
+  --control-on-accent: var(--now-on-accent);
+}
+.controls .iconbtn,
+.controls .playbtn,
+.background-controls button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 120ms ease;
+}
+.controls .iconbtn:hover:not(:disabled),
+.background-icon:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.controls .iconbtn:active:not(:disabled),
+.background-icon:active:not(:disabled) {
+  transform: scale(0.9);
+}
+.controls .iconbtn.active {
+  color: var(--control-accent);
+  background: color-mix(in srgb, var(--control-accent) 28%, transparent);
+}
+.controls .iconbtn.active:hover {
+  background: color-mix(in srgb, var(--control-accent) 36%, transparent);
+}
+.controls .playbtn,
+.background-toggle {
+  color: var(--control-on-accent, var(--muse-on-accent));
+  background: radial-gradient(
+    circle at 50% 28%,
+    color-mix(in srgb, var(--control-accent, var(--muse-accent)) 62%, #fff) 0,
+    var(--control-accent, var(--muse-accent)) 58%,
+    color-mix(in srgb, var(--control-accent, var(--muse-accent)) 78%, #000) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 #ffffff70,
+    inset 0 -3px 6px #0000002e,
+    0 6px 18px -6px color-mix(in srgb, var(--control-accent, var(--muse-accent)) 70%, transparent);
+}
+.controls .playbtn:hover:not(:disabled),
+.background-toggle:hover:not(:disabled) {
+  filter: none;
+  transform: scale(1.04);
+}
+.controls .playbtn:active:not(:disabled),
+.background-toggle:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.controls .playbtn:disabled {
+  box-shadow: none;
+}
+
+/* Player bar */
+.player .controls .iconbtn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.player .playbtn {
+  width: 42px;
+  height: 42px;
+}
+
+/* Now Playing: a thin ring around play/pause shows track progress. */
+.play-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-inline: 8px;
+}
+.play-ring-track {
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(var(--control-accent) var(--play-progress, 0%), #ffffff26 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+.now-transport .iconbtn,
+.now-toolbar .now-transport .iconbtn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.now-transport .iconbtn:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.now-transport .iconbtn.active:hover {
+  background: color-mix(in srgb, var(--control-accent) 36%, transparent);
+}
+.now-transport .playbtn,
+.now-toolbar .now-transport .playbtn {
+  width: 64px;
+  height: 64px;
+  margin-inline: 0;
+}
+.now-transport .playbtn:focus-visible {
+  outline-color: var(--now-accent);
+  outline-offset: 10px;
+}
+
+/* Mini player */
+.background-icon {
+  border-radius: 50%;
+}
+.background-toggle {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+
+@media (max-width: 700px) {
+  .player .controls .iconbtn {
+    width: 32px;
+    height: 32px;
+  }
+  .player .playbtn {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-width: 460px) {
+  /* The player bar gives the controls their own row here. */
+  .player .controls .iconbtn {
+    width: 36px;
+    height: 36px;
+  }
+  .player .controls .iconbtn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .player .playbtn {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 600px) {
+  .now-transport .iconbtn,
+  .now-toolbar .now-transport .iconbtn {
+    width: 36px;
+    height: 36px;
+    min-height: 0;
+  }
+  .now-transport .playbtn,
+  .now-toolbar .now-transport .playbtn {
+    width: 54px;
+    height: 54px;
+  }
+  .play-ring {
+    margin-inline: 6px;
+  }
+  .play-ring-track {
+    inset: -6px;
+  }
+}
+@media (max-width: 420px) {
+  .now-toolbar .now-transport .iconbtn {
+    width: 30px;
+    height: 30px;
+  }
+  .now-toolbar .now-transport .playbtn {
+    width: 46px;
+    height: 46px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .controls .iconbtn,
+  .controls .playbtn,
+  .background-controls button {
+    transition: none;
+  }
+  .controls button:hover,
+  .controls button:active,
+  .background-controls button:hover,
+  .background-controls button:active {
+    transform: none !important;
+  }
+}

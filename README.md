@@ -1,4 +1,4 @@
-# Muse
+# MiMu
 
 A local-first Tauri 2 desktop music player built from the supplied [Modern Metro prototype](design/muse_metro_prototype.html). React, TypeScript, Tailwind and Zustand render the interface; Rust owns the catalog, files and playback. The installed app works entirely offline.
 
@@ -9,9 +9,9 @@ npm install
 npm run desktop
 ```
 
-Rust and Xcode are installed on this Mac. Build the independent offline application with `npm run bundle`, then open `src-tauri/target/release/bundle/macos/Muse.app`. The app needs no development server or cloud account. `npm run dev` is a UI preview only; native features require the desktop shell.
+Rust and Xcode are installed on this Mac. Build the independent offline application with `npm run bundle`, then open `src-tauri/target/release/bundle/macos/MiMu.app`. The app needs no development server or cloud account. `npm run dev` is a UI preview only; native features require the desktop shell.
 
-Run these commands from the Muse repository root. `npm run bundle` (or `make bundle`) builds `Muse.app` on macOS and a Debian package on Linux.
+Run these commands from the MiMu repository root. `npm run bundle` (or `make bundle`) builds `MiMu.app` on macOS and a Debian package on Linux.
 
 ### Ubuntu `.deb`
 
@@ -29,16 +29,16 @@ Then build and install:
 ```sh
 npm ci
 npm run bundle
-sudo apt install ./src-tauri/target/release/bundle/deb/Muse_0.1.0_amd64.deb
+sudo apt install ./src-tauri/target/release/bundle/deb/MiMu_*_amd64.deb
 ```
 
-Muse then appears in the application launcher. Remove it with `sudo apt remove muse`; your library data is kept. On Linux the native title bar is used instead of the macOS overlay, and AirPlay discovery is macOS-only.
+MiMu then appears in the application launcher. Remove it with `sudo apt remove` and the package name that `dpkg -l | grep -i mimu` shows; your library data is kept. On Linux the native title bar is used instead of the macOS overlay, and AirPlay discovery is macOS-only.
 
 ## Use
 
-1. **Import music** selects one or more source folders. Muse reads tags and embedded artwork recursively, without changing source files. Changes are discovered through filesystem notifications and periodic reconciliation.
+1. **Import music** selects one or more source folders. MiMu reads tags and embedded artwork recursively, without changing source files. Changes are discovered through filesystem notifications and periodic reconciliation.
 2. **Library** browses Albums, Artists, Songs and Genres with sorting. Search uses a local full-text index. Double-click a track row, activate its title with the keyboard, or choose **Play album**.
-3. The persistent mini-player provides playback controls. **Now Playing** shows the artwork with the song details below it and synced lyrics beside it, then a full-width seek bar and one control row: volume on the left, playback in the centre, then the visualizer toggle, AirPlay and queue on the right. The visualizer button swaps the artwork for visual effects (Spectrum, Wave, Retro, Fire). Click a lyric line to jump to it. In small windows Now Playing shows a compact header, the lyrics (or the visualizer) and controls pinned to the bottom. Click the volume icon for mute and the volume slider. Queue tracks can be played, moved or removed. Shuffle visits each queued track before repeating; repeat cycles Off → All → One.
+3. The persistent mini-player provides playback controls. **Now Playing** shows the artwork with the song details below it and synced lyrics beside it, then a full-width seek bar and one control row: volume and the visualizer toggle on the left, playback in the centre, AirPlay and queue on the right. The visualizer fills the whole page behind the song details and controls, in one of three moods (Swirling smoke, Rising mist, Kaleido prism), with a fresh random colour mix for each song. Lyrics are hidden over it unless you turn on **Lyrics**, and then they are centred. The controls fade after 3 seconds without activity; **H** hides them and **F** goes fullscreen. Click a lyric line to jump to it. In small windows Now Playing shows a compact header, the lyrics and controls pinned to the bottom. Click the volume icon for mute and the volume slider. Queue tracks can be played, moved or removed. Shuffle visits each queued track before repeating; repeat cycles Off → All → One.
 4. Select tracks with checkboxes to add them to a playlist or queue. **Playlists** creates, renames and removes playlists. These actions do not change audio files.
 5. Pin albums or artists from their pages. **Edit tiles** on Home supports dragging, keyboard reorder, resizing and unpinning. Tile layouts persist in SQLite.
 6. **Settings → Library** shows connected sources, scan status, and unreadable-file details. Disconnecting a drive marks its tracks unavailable while preserving metadata, favourites, playlists and history. Stopping a scan retains previous entries. **Remove folder** removes songs with no other source from the catalog, playlists, history and queue while keeping the original music files. Songs backed by another folder or SSH source remain; restarting also cleans up source-less records left by earlier folder removals.
@@ -47,9 +47,9 @@ The sidebar and scrolling content share a charcoal canvas above a full-width pla
 
 Opening an album from an album grid emphasizes its artwork, scatters visible neighbors and carries a shared artwork clone to the detail hero. Back reverses the journey, restoring the grid's sort, scroll and keyboard focus. The native Web Animations API animates only content; reduced motion, unloaded artwork and unavailable source tiles use an immediate or brief fade fallback. Resize, scroll and unrelated navigation cancel temporary projections safely. No animation library is required.
 
-In **Settings → General → Background playback**, choose **When closing the window → Keep running in background** to close the interface while listening. The default remains **Quit Muse**. Left-click the Muse tray/menu bar icon to return; right-click for **Show Muse**, **Play/Pause**, **Next**, **Previous** and **Quit Muse**. On Linux, use the tray menu’s **Show Muse** action (tray click events are not supported by Tauri). A tray host/desktop extension may be required on Linux. Explicit Quit always ends playback and exits. Muse never registers itself to start at login.
+In **Settings → General → Background playback**, choose **When closing the window → Keep running in background** to close the interface while listening. The default remains **Quit MiMu**. Left-click the MiMu tray/menu bar icon to return; right-click for **Show MiMu**, **Play/Pause**, **Next**, **Previous** and **Quit MiMu**. On Linux, use the tray menu’s **Show MiMu** action (tray click events are not supported by Tauri). A tray host/desktop extension may be required on Linux. Explicit Quit always ends playback and exits. MiMu never registers itself to start at login.
 
-The first background close sends a native notification, subject to OS notification settings (Windows requires an installed app for notifications). Queue, volume, position, shuffle and repeat remain owned by the existing native audio thread. Hidden webviews may be throttled without interrupting decoding, queue advancement or system media controls. Restoring publishes a fresh native playback snapshot. Reopening Muse uses the existing process/window; a normal relaunch after quitting restores the saved queue paused.
+The first background close sends a native notification, subject to OS notification settings (Windows requires an installed app for notifications). Queue, volume, position, shuffle and repeat remain owned by the existing native audio thread. Hidden webviews may be throttled without interrupting decoding, queue advancement or system media controls. Restoring publishes a fresh native playback snapshot. Reopening MiMu uses the existing process/window; a normal relaunch after quitting restores the saved queue paused.
 
 **Settings** is grouped into **General** (appearance, closing the window), **Library** (local folders, files needing attention, remote music), **Intelligence** (music analysis, AI), **Shortcuts** and **About**. Use the arrow keys to move between categories.
 
@@ -99,17 +99,17 @@ Plex is currently hidden from navigation and settings. Its implementation and st
 
 ## AirPlay and audio output
 
-Use the **AirPlay / audio output** button in the playback bar or Now Playing. Choose an output and **Use this output**. Muse keeps its current track, position, queue and volume while changing the audio device. **System default** follows the output selected by macOS.
+Use the **AirPlay / audio output** button in the playback bar or Now Playing. Choose an output and **Use this output**. MiMu keeps its current track, position, queue and volume while changing the audio device. **System default** follows the output selected by macOS.
 
-On Mac, connect an AirPlay speaker in **Control Center → Sound** first if it is not listed, then **Refresh outputs** in Muse. The picker can open Sound settings directly. macOS handles receiver discovery, pairing and AirPlay delivery; Muse uses the Core Audio device it exposes. See [AirPlay setup and limitations](docs/airplay.md).
+On Mac, connect an AirPlay speaker in **Control Center → Sound** first if it is not listed, then **Refresh outputs** in MiMu. The picker can open Sound settings directly. macOS handles receiver discovery, pairing and AirPlay delivery; MiMu uses the Core Audio device it exposes. See [AirPlay setup and limitations](docs/airplay.md).
 
 ## AI album info
 
-Configure your OpenAI API key in **Settings → AI**, then open an album and choose **Search album info**. Muse identifies the album from its metadata/track list, finds real catalog artwork, and shows a review before **Apply album info**. Approved metadata and covers are saved locally and kept through rescans; audio files stay unchanged. Repeated SSH sync also reuses exact file identities across overlapping roots. See [AI setup, privacy and duplicate handling](docs/ai.md).
+Configure your OpenAI API key in **Settings → AI**, then open an album and choose **Search album info**. MiMu identifies the album from its metadata/track list, finds real catalog artwork, and shows a review before **Apply album info**. Approved metadata and covers are saved locally and kept through rescans; audio files stay unchanged. Repeated SSH sync also reuses exact file identities across overlapping roots. See [AI setup, privacy and duplicate handling](docs/ai.md).
 
 ## AI mood playlists
 
-Choose a square mood tile under **A mix for your mood** on Home, or **Create AI playlist** below Now Playing in the sidebar. Pick one of four shuffled moods, or **Show other moods**, then **Generate playlist**. Muse uses your saved OpenAI connection to choose at most 20 unique, available tracks from your library, saves the ordered playlist and opens it. Saved playlists appear below the sidebar divider and can be played, renamed or deleted through the existing playlist view. Generation never starts playback.
+Choose a square mood tile under **A mix for your mood** on Home, or **Create AI playlist** below Now Playing in the sidebar. Pick one of four shuffled moods, or **Show other moods**, then **Generate playlist**. MiMu uses your saved OpenAI connection to choose at most 20 unique, available tracks from your library, saves the ordered playlist and opens it. Saved playlists appear below the sidebar divider and can be played, renamed or deleted through the existing playlist view. Generation never starts playback.
 
 Only bounded song, artist, album and genre metadata is sent to OpenAI. Large libraries use a random sample of up to 400 available tracks per request. Small libraries or limited mood matches may produce fewer than 20 songs. AI suggests mood matches from metadata; it does not analyse audio. Connection, quota and validation failures create no partial playlist and can be retried. See [AI details](docs/ai.md#generate-a-mood-playlist).
 
@@ -121,16 +121,15 @@ Artist pages show related album covers above Songs. This includes compilations c
 
 ## Background mini player
 
-In **Settings → Background playback**, choose **Keep running in background**. Closing a fullscreen window exits the native fullscreen space before hiding Muse. When the main window is hidden/minimized, click the Muse tray/menu-bar icon to open a compact player with current artwork, previous, play/pause, next and Favourite. **Open Muse** or the macOS Dock icon returns to the full window. Escape, X or switching focus dismisses the mini player while music continues. Windows hidden applications use the tray icon; Linux tray support depends on the desktop. The compact window controls the same native audio player.
+In **Settings → Background playback**, choose **Keep running in background**. Closing a fullscreen window exits the native fullscreen space before hiding MiMu. When the main window is hidden/minimized, click the MiMu tray/menu-bar icon to open a compact player with current artwork, previous, play/pause, next and Favourite. **Open MiMu** or the macOS Dock icon returns to the full window. Escape, X or switching focus dismisses the mini player while music continues. Windows hidden applications use the tray icon; Linux tray support depends on the desktop. The compact window controls the same native audio player.
 
 The compact player anchors below the clicked menu-bar/tray icon (or above a bottom taskbar when needed) and blurs the current album cover behind readable controls. Home has no back button. Native fullscreen exposes an explicit Exit fullscreen button and uses native title-bar space while active.
 
 ## License and third-party content
 
-Muse is released under the [MIT License](LICENSE), © 2026 Spencer Hu.
+MiMu is released under the [MIT License](LICENSE), © 2026 Spencer Hu.
 
 - **Your music stays yours.** The repository contains no commercial audio, artwork or lyrics. Test fixtures are generated silence (see `src-tauri/tests/fixtures/README.md`). The design prototype (`design/muse_metro_prototype.html`) was created by Spencer Hu with AI tools, and its album names are fictional.
 - **Lyrics** are fetched at runtime from [LRCLIB](https://lrclib.net) and are not stored in this repository.
-- **Retro visualizer:** uses [butterchurn](https://github.com/jberg/butterchurn) (MIT). Its MilkDrop presets come from the `butterchurn-presets` npm package and are compiled into `src/visualizer/retro-presets.ts` on `npm install`. That file is gitignored, so this repository does not redistribute preset content. Each preset remains the work of the artist named in its title. License texts ship in `public/licenses/`.
-- **Music profiles (optional):** the Essentia runtime (AGPL-3.0) and musicnn model weights (CC BY-NC-ND 4.0) are downloaded on demand from their publishers and are not part of this repository. The model weights are licensed for non-commercial use only, so any commercial use of Muse must leave this feature disabled.
+- **Music profiles (optional):** the Essentia runtime (AGPL-3.0) and musicnn model weights (CC BY-NC-ND 4.0) are downloaded on demand from their publishers and are not part of this repository. The model weights are licensed for non-commercial use only, so any commercial use of MiMu must leave this feature disabled.
 - npm and Cargo dependencies keep their own licenses.

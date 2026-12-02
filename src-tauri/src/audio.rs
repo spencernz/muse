@@ -89,8 +89,8 @@ impl Audio {
             .spawn(move || {
                 let media_sender = sender.clone();
                 let controls = MediaControls::new(PlatformConfig {
-                    dbus_name: "Muse",
-                    display_name: "Muse",
+                    dbus_name: "MiMu",
+                    display_name: "MiMu",
                     #[cfg(target_os = "windows")]
                     hwnd: hwnd.map(|handle| handle as *mut std::ffi::c_void),
                     #[cfg(not(target_os = "windows"))]

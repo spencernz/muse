@@ -276,7 +276,7 @@ impl PlexService {
         query
             .append_pair("clientID", &self.client_id)
             .append_pair("code", code)
-            .append_pair("context[device][product]", "Muse");
+            .append_pair("context[device][product]", "MiMu");
         let url = format!("https://app.plex.tv/auth#?{}", query.finish());
         self.pin = Some(PendingPin {
             id,

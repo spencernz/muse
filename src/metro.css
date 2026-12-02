@@ -1,8 +1,10 @@
-/* Shared hard-edge geometry, including controls drawn by the browser. */
-*,
-*::before,
-*::after {
-  border-radius: 0;
+/* Shared rounded geometry: text buttons are pills, icon buttons are circles when square. */
+.primary,
+.secondary,
+.topbtn,
+.pill,
+.iconbtn {
+  border-radius: var(--muse-radius-pill);
 }
 .primary,
 .secondary,
@@ -50,37 +52,48 @@ input[type="range"]::-webkit-slider-runnable-track {
     var(--muse-line-strong) var(--range-progress, 0%) 100%
   );
   border: 0;
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
 }
+/* The round thumb stays hidden at rest and appears on hover, keyboard focus and drag. */
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   -webkit-appearance: none;
-  width: 8px;
-  height: 18px;
-  margin-top: -7px;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
   background: var(--range-accent);
   border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0006;
+  transform: scale(0);
+  transition: transform 140ms ease;
+}
+input[type="range"]:is(:hover, :focus-visible, :active):not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1);
 }
 input[type="range"]::-moz-range-track {
   height: 4px;
   background: var(--muse-line-strong);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
 }
 input[type="range"]::-moz-range-progress {
   height: 4px;
   background: var(--range-accent);
-  border-radius: 0;
+  border-radius: var(--muse-radius-pill);
 }
 input[type="range"]::-moz-range-thumb {
-  width: 8px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   background: var(--range-accent);
   border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0006;
+  transform: scale(0);
+  transition: transform 140ms ease;
+}
+input[type="range"]:is(:hover, :focus-visible, :active):not(:disabled)::-moz-range-thumb {
+  transform: scale(1);
 }
 input[type="range"]:disabled {
   opacity: 0.4;
@@ -96,7 +109,11 @@ input[type="checkbox"] {
   place-content: center;
   background: transparent;
   border: 1px solid var(--album-muted, var(--muse-control-border));
+  border-radius: var(--muse-radius-xs);
   cursor: pointer;
+}
+input[type="radio"] {
+  border-radius: 50%;
 }
 input[type="checkbox"]:checked {
   background: var(--album-accent, var(--muse-accent));
@@ -135,4 +152,67 @@ input[type="checkbox"]:checked::after {
   *::after {
     transition: none !important;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type="range"]::-webkit-slider-thumb {
+    transition: none;
+  }
+  input[type="range"]::-moz-range-thumb {
+    transition: none;
+  }
+}
+
+/* Rounded surfaces. Artwork takes its frame's radius so covers clip cleanly at every size. */
+.artwork {
+  border-radius: inherit;
+}
+.now-artwork,
+.detail-cover,
+.album-panel-art,
+.album-info-cover-choice,
+.album-motion-art,
+.settings-group {
+  border-radius: var(--muse-radius-md);
+}
+.now-thumb,
+.background-cover,
+.track-row,
+.queue-row,
+.scan-status {
+  border-radius: var(--muse-radius-sm);
+}
+.visual-status {
+  border-radius: var(--muse-radius-pill);
+}
+
+/* Form fields without their own shape. Class rules elsewhere override these element defaults. */
+:where(input:not([type="range"], [type="checkbox"], [type="radio"]), select, textarea) {
+  border-radius: var(--muse-radius-sm);
+}
+.appearance-option {
+  border-radius: var(--muse-radius-md);
+}
+.appearance-preview,
+.now-artwork {
+  overflow: hidden;
+}
+.appearance-preview,
+.close-preferences label,
+.sftp-fingerprint,
+.album-info-editor > input,
+.skip-link {
+  border-radius: var(--muse-radius-sm);
+}
+.shortcuts kbd {
+  border-radius: var(--muse-radius-xs);
+}
+
+/* No button draws a border (user request): fills, colour and focus rings carry state instead.
+   Transparent rather than removed, so button sizes stay the same. */
+button,
+button:hover,
+button:focus,
+button[aria-pressed="true"],
+button[aria-checked="true"] {
+  border-color: transparent !important;
 }

@@ -80,7 +80,7 @@ export function SettingsScreen() {
   return (
     <div className="settings-page">
       <Heading overline="MUSE PREFERENCES" title="Settings.">
-        Choose how Muse looks, where your music comes from and how it plays.
+        Choose how MiMu looks, where your music comes from and how it plays.
       </Heading>
       <div className="settings-layout">
         <div
@@ -159,7 +159,7 @@ function Group({
 const appearances: [Appearance, string, string, LucideIcon][] = [
   ["system", "System", "Follow your device", Monitor],
   ["light", "Light", "Bright surfaces", Sun],
-  ["dark", "Dark", "The classic Muse look", Moon],
+  ["dark", "Dark", "The classic MiMu look", Moon],
 ];
 function GeneralPanel() {
   const { appearance, scheme, setAppearance } = useAppearance();
@@ -250,7 +250,7 @@ function ClosePreference() {
         {(
           [
             ["background", "Keep running in background"],
-            ["quit", "Quit Muse"],
+            ["quit", "Quit MiMu"],
           ] as const
         ).map(([value, label]) => (
           <label key={value}>
@@ -270,8 +270,8 @@ function ClosePreference() {
       </fieldset>
       <p id="background-description" className="sub">
         {preferences && !preferences.backgroundAvailable
-          ? "The system tray is unavailable. Muse will quit when you close the window. Restart Muse to retry."
-          : "Keep listening with the window closed. Use the Muse tray or menu bar icon to return, control playback or quit."}
+          ? "The system tray is unavailable. MiMu will quit when you close the window. Restart MiMu to retry."
+          : "Keep listening with the window closed. Use the MiMu tray or menu bar icon to return, control playback or quit."}
       </p>
       {!preferences && !preferenceError && (
         <p role="status" className="muted">
@@ -330,7 +330,7 @@ function LibraryPanel() {
       <Group
         id="local-folders"
         title="Local music folders"
-        description="Muse indexes your music in place. Your original files stay in your folders."
+        description="MiMu indexes your music in place. Your original files stay in your folders."
       >
         {sources.length ? (
           <div className="source-list">
@@ -401,7 +401,7 @@ function LibraryPanel() {
         <Group
           id="scan-issues"
           title="Files needing attention"
-          description="Muse skipped these files. Check that they are complete and readable, then rescan. Showing up to 100 issues."
+          description="MiMu skipped these files. Check that they are complete and readable, then rescan. Showing up to 100 issues."
         >
           <ul className="scan-issues">
             {issues.map((issue) => (
@@ -517,7 +517,7 @@ function ShortcutsPanel() {
       <Group id="media-keys" title="System media controls">
         <p className="settings-summary">
           {mediaControls
-            ? "Connected. Media keys and your system’s playback controls work with Muse."
+            ? "Connected. Media keys and your system’s playback controls work with MiMu."
             : "Not available on this system."}
         </p>
       </Group>
@@ -527,7 +527,7 @@ function ShortcutsPanel() {
 
 function AboutPanel() {
   return (
-    <Group id="about" title="Muse 0.1">
+    <Group id="about" title="MiMu 0.1">
       <p className="sub">
         Local music, on your terms. Your catalog, cached artwork, playlists and
         history are stored in this app’s local data folder. MP3, FLAC, WAV,

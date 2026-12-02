@@ -796,7 +796,7 @@ it("loads and saves the native close preference without losing it on failure", a
   const background = screen.getByRole("radio", {
     name: "Keep running in background",
   });
-  const quit = screen.getByRole("radio", { name: "Quit Muse" });
+  const quit = screen.getByRole("radio", { name: "Quit MiMu" });
   await waitFor(() => expect(background).toBeChecked());
   fireEvent.click(quit);
   await waitFor(() =>
@@ -816,7 +816,7 @@ it("disables background mode when native tray creation failed", async () => {
   });
   render(<SettingsScreen />);
   await waitFor(() =>
-    expect(screen.getByRole("radio", { name: "Quit Muse" })).toBeEnabled(),
+    expect(screen.getByRole("radio", { name: "Quit MiMu" })).toBeEnabled(),
   );
   expect(
     screen.getByRole("radio", { name: "Keep running in background" }),
@@ -832,7 +832,7 @@ it("allows retrying a failed preference load", async () => {
   await waitFor(() =>
     expect(screen.getByRole("alert")).toHaveTextContent("storage unavailable"),
   );
-  expect(screen.getByRole("radio", { name: "Quit Muse" })).toBeDisabled();
+  expect(screen.getByRole("radio", { name: "Quit MiMu" })).toBeDisabled();
   vi.mocked(api.preferences).mockResolvedValueOnce({
     closeBehavior: "quit",
     backgroundAvailable: true,
@@ -841,7 +841,7 @@ it("allows retrying a failed preference load", async () => {
     screen.getByRole("button", { name: "Retry loading preference" }),
   );
   await waitFor(() =>
-    expect(screen.getByRole("radio", { name: "Quit Muse" })).toBeEnabled(),
+    expect(screen.getByRole("radio", { name: "Quit MiMu" })).toBeEnabled(),
   );
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
@@ -941,7 +941,7 @@ it("explains local catalog removal, supports cancel and retries without losing t
 it("merges Now Playing controls and supports a dismissible volume popup without leaving playback",async()=>{
   const user=userEvent.setup();act(()=>useMuse.setState({page:"now"}));render(<App/>);
   const toolbar=screen.getByRole("group",{name:"Now Playing controls"});
-  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Shuffle","Previous track","Play","Next track","Repeat: off","Visualizer","AirPlay / audio output","Open playback queue"]);
+  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Visualizer","Shuffle","Previous track","Play","Next track","Repeat: off","AirPlay / audio output","Open playback queue"]);
   expect(screen.queryByRole("slider",{name:"Volume"})).not.toBeInTheDocument();
   const trigger=within(toolbar).getByRole("button",{name:"Adjust volume"});await user.click(trigger);
   expect(screen.getByRole("dialog",{name:"Volume controls"})).toBeVisible();expect(screen.getByRole("slider",{name:"Volume"})).toHaveFocus();
@@ -963,7 +963,7 @@ it("keeps the volume popup interactive through native range focus changes until 
   await user.click(screen.getByRole("heading",{level:1}));expect(screen.queryByRole("dialog",{name:"Volume controls"})).not.toBeInTheDocument();
 });
 
-it("keeps lyrics beside the song details and toggles the visualizer from the controls", async () => {
+it("keeps lyrics beside the song details and turns the visualizer into the page backdrop", async () => {
   vi.mocked(api.lyrics).mockResolvedValue(null);
   vi.mocked(api.visualizerActive).mockResolvedValue();vi.mocked(api.visualizerFrame).mockResolvedValue({trackId:song.id,epoch:1,sequence:0,available:false,playing:false,bands:[],waveform:[],rms:0,bass:0,mids:0,treble:0});
   const context=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
@@ -981,13 +981,19 @@ it("keeps lyrics beside the song details and toggles the visualizer from the con
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-pressed","true");
   expect(screen.getByRole("region",{name:"Visual effects"})).toBeInTheDocument();
-  expect(container.querySelector(".now-page")).toHaveClass("now-page--visual");
-  expect(container.querySelector(".now-artwork")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button",{name:"Chalk Zoo"})).not.toBeInTheDocument();
+  const page=container.querySelector(".now-page")!;
+  expect(page).toHaveClass("now-page--visual");expect(page).not.toHaveClass("now-page--lyrics");
+  expect(page.firstElementChild).toHaveClass("visual-effects");
   expect(screen.getByRole("heading",{name:song.title})).toBeVisible();
   expect(screen.getByRole("slider",{name:"Playback position"})).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"Lyrics"}));
+  expect(page).toHaveClass("now-page--lyrics");expect(JSON.parse(localStorage.getItem("muse.visual-effects.v2")!)).toMatchObject({lyrics:true});
+expect(page).not.toHaveClass("now-page--hidden");await user.keyboard("h");expect(page).toHaveClass("now-page--hidden");expect(page).toHaveClass("now-page--idle");await user.keyboard("h");expect(page).not.toHaveClass("now-page--hidden");
   await user.click(toggle);
-  expect(container.querySelector(".now-artwork")).toBeInTheDocument();
+  expect(screen.queryByRole("region",{name:"Visual effects"})).not.toBeInTheDocument();
+  expect(container.querySelector(".now-page")).not.toHaveClass("now-page--visual");
+  await user.click(toggle);expect(container.querySelector(".now-page")).toHaveClass("now-page--visual");
+  await user.keyboard("{Escape}");expect(useMuse.getState().page).not.toBe("now");
   }finally{context.mockRestore();}
 });
 
@@ -1019,3 +1025,53 @@ it("keeps native fullscreen exit and Now Playing close in one window-controls ro
  expect(controls).toContainElement(screen.getByRole("button",{name:"Close Now Playing"}));
 });
 
+
+it("rings Now Playing's play button with track progress, hidden from assistive technology", () => {
+  act(() =>
+    useMuse.setState({
+      page: "now",
+      playback: { ...emptyPlayback, current: song, queue: [song.id], position: song.duration / 4 },
+    }),
+  );
+  const { container } = render(<App />);
+  const ring = container.querySelector(".now-transport .play-ring-track");
+  expect(ring).toHaveAttribute("aria-hidden", "true");
+  expect(ring).toHaveStyle({ "--play-progress": "25%" });
+  expect(container.querySelector(".player .play-ring-track")).toBeNull();
+  act(() => useMuse.setState({ playback: { ...useMuse.getState().playback, position: song.duration / 2 } }));
+  expect(ring).toHaveStyle({ "--play-progress": "50%" });
+});
+
+it("shows elapsed and total time in the player bar, whose seek bar has no labels", () => {
+  act(() =>
+    useMuse.setState({
+      page: "home",
+      playback: { ...emptyPlayback, current: song, queue: [song.id], position: 90 },
+    }),
+  );
+  const { container } = render(<App />);
+  const player = within(screen.getByRole("contentinfo", { name: "Music player" }));
+  expect(player.getByText("1:30 / 3:00")).toBeVisible();
+  act(()=>useMuse.setState({playback:{...useMuse.getState().playback,current:{...song,duration:0},position:42}}));
+  expect(player.getByText("0:42")).toBeVisible();
+  expect(player.getByRole("slider", { name: "Playback position" })).toBeInTheDocument();
+  expect(container.querySelectorAll(".player > .seek-control .time")).toHaveLength(0);
+});
+
+it("fades the Now Playing controls over the visualizer after 3 seconds idle and brings them back on pointer movement", () => {
+  vi.mocked(api.lyrics).mockResolvedValue(null);
+  vi.mocked(api.visualizerActive).mockResolvedValue();vi.mocked(api.visualizerFrame).mockResolvedValue({trackId:song.id,epoch:1,sequence:0,available:false,playing:false,bands:[],waveform:[],rms:0,bass:0,mids:0,treble:0});
+  const context=vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue(null);
+  vi.useFakeTimers();
+  try{
+    act(()=>useMuse.setState({page:"now",library:emptyLibrary,playback:{...emptyPlayback,current:{...song,cover:null},queue:[song.id]}}));
+    const {container}=render(<App/>);
+    fireEvent.click(screen.getByRole("button",{name:"Visualizer"}));
+    const page=container.querySelector(".now-page")!;
+    expect(page).not.toHaveClass("now-page--idle");
+    act(()=>{vi.advanceTimersByTime(3100);});
+    expect(page).toHaveClass("now-page--idle");
+    fireEvent.pointerMove(document);
+    expect(page).not.toHaveClass("now-page--idle");
+  }finally{vi.useRealTimers();context.mockRestore();}
+});
