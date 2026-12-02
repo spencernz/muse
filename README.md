@@ -1,6 +1,6 @@
 # MiMu
 
-A local-first Tauri 2 desktop music player built from the supplied [Modern Metro prototype](design/muse_metro_prototype.html). React, TypeScript, Tailwind and Zustand render the interface; Rust owns the catalog, files and playback. The installed app works entirely offline.
+A local-first Tauri 2 desktop music player built from the supplied [Modern Metro prototype](design/muse_metro_prototype.html). React, TypeScript, Tailwind and Zustand render the interface; Rust owns the catalog, files and playback. Your library and playback work entirely offline. Artist pages look up a photo and bio online the first time you open an artist (Wikipedia, with Deezer for photos), sending only the artist's name, and keep the result locally; turn this off in **Settings → Library → Artist photos and bios**.
 
 ## Run and build
 

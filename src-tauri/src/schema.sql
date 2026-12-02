@@ -32,3 +32,4 @@ CREATE TABLE IF NOT EXISTS track_album_overrides(track_id TEXT PRIMARY KEY REFER
 -- Versioned local audio profiles; additive and backwards compatible with catalog v3.
 CREATE TABLE IF NOT EXISTS music_profiles(track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,fingerprint TEXT NOT NULL,model_version TEXT NOT NULL,profile TEXT NOT NULL,analysed_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS music_mood_overrides(track_id TEXT NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,mood TEXT NOT NULL,include_track INTEGER NOT NULL CHECK(include_track IN (0,1)),PRIMARY KEY(track_id,mood));
+CREATE TABLE IF NOT EXISTS artist_info(name TEXT PRIMARY KEY,description TEXT,bio TEXT,image TEXT,image_source TEXT,source_url TEXT,found INTEGER NOT NULL,fetched_at INTEGER NOT NULL);

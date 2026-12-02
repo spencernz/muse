@@ -7,6 +7,7 @@ import { AlbumCard, Cover, Empty, Heading } from "./shared";
 import { albumDisplayTitle, totalTime } from "../format";
 import { AlbumInfoDialog } from "./ai";
 import { AddToPlaylist, TrackList } from "./tracks";
+import { ArtistHero } from "./artist-hero";
 import type { Tile, TrackQuery } from "../types";
 
 export function LibraryScreen() {
@@ -320,20 +321,21 @@ export function SongsScreen() {
     );
   return (
     <>
-      <Heading
-        overline="YOUR COLLECTION"
-        title={title}
-        actions={
-          page === "artist" ? (
+      {page === "artist" ? (
+        <ArtistHero
+          name={context}
+          actions={
             <button className="secondary" onClick={pin}>
               <Pin size={14} />
               {pinned ? "Unpin artist" : "Pin artist"}
             </button>
-          ) : undefined
-        }
-      >
-        {search ? `Results for “${search}”` : "Your music, on your terms."}
-      </Heading>
+          }
+        />
+      ) : (
+        <Heading overline="YOUR COLLECTION" title={title}>
+          {search ? `Results for “${search}”` : "Your music, on your terms."}
+        </Heading>
+      )}
       {page==="artist" && <section className="artist-albums-section" aria-label={`${context} albums`}>
         <h2 className="section-title">Albums</h2>
         {artistAlbums?.artist!==context ? <p className="sub" role="status">Loading albums…</p> : relatedAlbums.length ? <div className="albums">{relatedAlbums.map(album=><AlbumCard key={album.id} album={album}/>)}</div> : <p className="sub">No albums available.</p>}

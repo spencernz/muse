@@ -414,6 +414,7 @@ function LibraryPanel() {
         </Group>
       )}
       <RemoteMusic />
+      <ArtistInfoSetting />
       {removing && (
         <Dialog
           title="Remove this music folder?"
@@ -440,6 +441,52 @@ function LibraryPanel() {
         </Dialog>
       )}
     </>
+  );
+}
+
+function ArtistInfoSetting() {
+  const [enabled, setEnabled] = useState<boolean>();
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    api
+      .artistInfoEnabled()
+      .then((value) => {
+        if (active) setEnabled(value);
+      })
+      .catch(() => {
+        if (active) setEnabled(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function change(value: boolean) {
+    setError(undefined);
+    try {
+      await api.setArtistInfoEnabled(value);
+      setEnabled(value);
+    } catch {
+      setError("Could not save this setting. Try again.");
+    }
+  }
+  return (
+    <Group
+      id="artist-info"
+      title="Artist photos and bios"
+      description="MiMu looks up each artist you open on Wikipedia, with Deezer for a photo when needed, and keeps the result on this device. Only the artist's name is sent."
+    >
+      <label className="music-analysis-background">
+        <input
+          type="checkbox"
+          checked={enabled ?? true}
+          disabled={enabled === undefined}
+          onChange={(event) => void change(event.target.checked)}
+        />
+        Fetch artist photos and bios
+      </label>
+      {error && <p role="alert">{error}</p>}
+    </Group>
   );
 }
 

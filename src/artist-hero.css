@@ -1,0 +1,83 @@
+/* Artist page hero: a blurred, darkened copy of the photo fills the band edge to edge, with the sharp
+   photo in a rounded frame beside the name and bio. Without a photo it falls back to the page colours. */
+.artist-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  margin: -24px calc(-1 * var(--content-padding)) 32px;
+  padding: 56px var(--content-padding) 40px;
+  color: var(--muse-text);
+}
+.artist-hero--photo { color: #f8f7fa; background: #0b0b10; }
+.artist-hero-backdrop {
+  position: absolute;
+  inset: -80px;
+  z-index: -2;
+  width: calc(100% + 160px);
+  height: calc(100% + 160px);
+  max-width: none;
+  object-fit: cover;
+  filter: blur(60px) saturate(1.3);
+  opacity: 0.85;
+}
+.artist-hero--photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, #0b0b10e6 0%, #0b0b10b3 45%, #0b0b1066 100%), linear-gradient(to top, #0b0b10cc, transparent 60%);
+}
+.artist-hero-inner {
+  display: grid;
+  grid-template-columns: clamp(160px, 20vw, 260px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 48px);
+  max-width: 1200px;
+}
+.artist-hero-portrait {
+  aspect-ratio: 1;
+  border-radius: var(--muse-radius-lg);
+  overflow: hidden;
+  background: linear-gradient(145deg, var(--muse-control), var(--muse-raised));
+  box-shadow: 0 24px 48px -20px #000a;
+  display: grid;
+  place-items: center;
+}
+.artist-hero-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.artist-hero-portrait span { font-size: clamp(40px, 6vw, 72px); font-weight: 800; letter-spacing: -0.03em; color: var(--muse-muted); }
+.artist-hero-text { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.artist-hero .eyebrow { margin: 0; }
+.artist-hero--photo .eyebrow { color: #f8f7facc; }
+.artist-hero .heading { margin: 0; font-size: clamp(36px, 5vw, 64px); line-height: 1.02; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.artist-hero-description { margin: 0; font-size: 15px; color: var(--muse-muted); }
+.artist-hero--photo .artist-hero-description { color: #f8f7fab3; }
+.artist-hero-bio {
+  margin: 8px 0 0;
+  max-width: 68ch;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--muse-text-soft);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-line;
+}
+.artist-hero--photo .artist-hero-bio { color: #f8f7fae0; }
+.artist-hero-bio--open { -webkit-line-clamp: unset; display: block; }
+.artist-hero-more { font-size: 13px; font-weight: 600; }
+.artist-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 12px; }
+.artist-hero-credit { font-size: 12px; color: var(--muse-muted); }
+.artist-hero--photo .artist-hero-credit, .artist-hero--photo .artist-hero-more { color: #f8f7fab3; }
+.artist-hero--photo .text-link:hover { color: #fff; }
+.artist-hero--photo .secondary { background: #ffffff1f; color: #f8f7fa; }
+.artist-hero--photo .secondary:hover { background: #ffffff33; }
+@media (max-width: 700px) {
+  .artist-hero { padding-top: 32px; }
+  .artist-hero-inner { grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: 20px; }
+  .artist-hero .heading { font-size: clamp(28px, 7vw, 40px); }
+}
+@media (max-width: 460px) {
+  .artist-hero-inner { grid-template-columns: 1fr; }
+  .artist-hero-portrait { width: 140px; }
+}

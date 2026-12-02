@@ -1,6 +1,7 @@
 mod ai;
 mod ai_playlists;
 mod album_info;
+mod artist_info;
 mod analysis;
 mod audio;
 mod catalog;
@@ -285,6 +286,10 @@ pub fn run() {
                 ai.clone(),
                 std::sync::Arc::new(album_info::MusicBrainzCatalog::default()),
             ));
+            app.manage(artist_info::ArtistInfoService::new(
+                db.clone(),
+                std::sync::Arc::new(artist_info::HttpArtistSource),
+            ));
             app.manage(ai_playlists::AiPlaylists::new(db.clone()));
             app.manage(
                 music_profiles::MusicProfiles::new(db.clone()).with_app(app.handle().clone()),
@@ -315,6 +320,10 @@ pub fn run() {
             music_profiles::music_analysis_review,
             music_profiles::music_analysis_correct,
             album_info::search_album_info,
+            artist_info::artist_info,
+            artist_info::artist_info_enabled,
+            artist_info::set_artist_info_enabled,
+            artist_info::open_artist_source,
             album_info::discard_album_preview,
             album_info::apply_album_info,
             library,

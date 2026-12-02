@@ -10,7 +10,7 @@ import { installAppearance, setAppearance } from "../appearance";
 vi.mock("../native", () => ({
   native: false,
   artwork: (p: string) => p,
-  api: { preferences: vi.fn(), setCloseBehavior: vi.fn() },
+  api: { preferences: vi.fn(), setCloseBehavior: vi.fn(), artistInfoEnabled: vi.fn(async () => true), setArtistInfoEnabled: vi.fn(async () => {}) },
 }));
 vi.mock("../sftp", async (importOriginal) => {
   const original = await importOriginal<typeof import("../sftp")>();
@@ -132,4 +132,21 @@ it("applies, saves and follows the device appearance", async () => {
   act(() => changeListeners.forEach((listener) => listener()));
   expect(document.documentElement.dataset.theme).toBe("dark");
   stop();
+});
+
+it("turns artist photo and bio lookups off and on from Library settings", async () => {
+  const { api } = await import("../native");
+  vi.mocked(api.preferences).mockResolvedValue({ closeBehavior: "background", backgroundAvailable: true });
+  const { SettingsScreen } = await import("./settings");
+  const { useMuse } = await import("../store");
+  useMuse.setState({ context: "library" } as never);
+  const user = (await import("@testing-library/user-event")).default.setup();
+  render(<SettingsScreen />);
+  await user.click(screen.getByRole("tab", { name: /Library/ }));
+  const toggle = await screen.findByRole("checkbox", { name: "Fetch artist photos and bios" });
+  await vi.waitFor(() => expect(toggle).toBeEnabled());
+  expect(toggle).toBeChecked();
+  await user.click(toggle);
+  expect(api.setArtistInfoEnabled).toHaveBeenCalledWith(false);
+  expect(toggle).not.toBeChecked();
 });

@@ -19,6 +19,8 @@ export type CloseBehavior = "background" | "quit";
 export type AppPreferences = { closeBehavior: CloseBehavior; backgroundAvailable: boolean };
 
 export interface Lyrics { plain: string | null; synced: string | null; instrumental: boolean; source: string }
+/** Photo and bio looked up online (Wikipedia, Deezer photo fallback) and kept locally. */
+export interface ArtistInfo { name: string; description: string | null; bio: string | null; image: string | null; imageSource: "wikipedia" | "deezer" | null; hasSource: boolean }
 
 export const api = {
   visualizerActive: (active: boolean) => invoke<void>("visualizer_active", { active }),
@@ -27,6 +29,10 @@ export const api = {
   enterFullscreen: () => invoke<void>("enter_fullscreen"),
   exitFullscreen: () => invoke<void>("exit_fullscreen"),
   artistAlbumIds: (artist: string) => invoke<string[]>("artist_album_ids", { artist }),
+  artistInfo: (name: string) => invoke<ArtistInfo | null>("artist_info", { name }),
+  artistInfoEnabled: () => invoke<boolean>("artist_info_enabled"),
+  setArtistInfoEnabled: (enabled: boolean) => invoke<void>("set_artist_info_enabled", { enabled }),
+  openArtistSource: (name: string) => invoke<void>("open_artist_source", { name }),
   showMainWindow: () => invoke<void>("show_main_window"),
   hideMiniPlayer: () => invoke<void>("hide_mini_player"),
   playlistCovers: (id: string | null) => invoke<string[]>("playlist_covers", { id }),

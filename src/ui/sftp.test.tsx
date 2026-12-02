@@ -26,7 +26,7 @@ vi.mock("../sftp", async (importOriginal) => {
 vi.mock("../native", () => ({
   native: true,
   artwork: (p: string) => p,
-  api: { windowFullscreen: vi.fn(), player: vi.fn(), getTracks: vi.fn(), preferences: vi.fn() },
+  api: { windowFullscreen: vi.fn(), player: vi.fn(), getTracks: vi.fn(), preferences: vi.fn(), artistInfoEnabled: vi.fn(async () => true), setArtistInfoEnabled: vi.fn(async () => {}) },
 }));
 const config: SftpConfig = {
   host: "music.example.test",

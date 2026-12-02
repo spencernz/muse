@@ -12,6 +12,7 @@ import "./album-atmosphere.css";
 import "./now-playing.css";
 import "./unified-layout.css";
 import "./album-navigation.css";
+import "./artist-hero.css";
 import "./ai-playlists.css";
 import "./playlist-collage.css";
 import "./background-player.css";
