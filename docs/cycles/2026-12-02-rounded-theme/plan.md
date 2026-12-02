@@ -27,3 +27,4 @@
 - `make typecheck`: passed. `make lint`: passed.
 - `npx vitest run`: 24 files, 147 tests passed, including the new progress ring test.
 - Release build installed as `/Applications/MiMu.app` together with the MiMu identity cycle. UI inspection: the user is reviewing the installed build; the agent did not inspect it.
+- Review feedback (2026-12-02): opening an album from Your Library showed the cover's corner radius changing, which looked like a glitch. Cause: the flying clone is resized with a scale transform, which also scales its radius (12px reaches about 27px mid-flight), then the real hero appears at its own radius. Fix in `src/album-navigation.ts`: the clone starts at the source's computed radius divided by the start scale and animates to the target's radius divided by the end scale (elliptical for non-uniform scale), so the visible corners match at both ends. A new test covers it. `make typecheck`, `make lint` and 15 album-navigation tests passed.

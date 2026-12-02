@@ -397,3 +397,20 @@ it("ignores a late decode after navigation interrupts the handoff", async () => 
   expect(document.querySelector(".album-motion-layer")).toBeNull();
   expect(f.hero().style.visibility).toBe("");
 });
+
+it("keeps the flying cover's visible corners matched to the source and the hero, with no snap on landing", async () => {
+  const f = fixture();
+  const source = f.card().querySelector<HTMLElement>(".artwork")!;
+  source.style.borderTopLeftRadius = "12px";
+  const style = document.createElement("style");
+  style.textContent = "[data-album-hero] .artwork { border-top-left-radius: 16px; }";
+  document.head.append(style);
+  controller!.open(f.card(), "selected", true);
+  await vi.advanceTimersByTimeAsync(120);
+  style.remove();
+  const flight = records.filter((r) => r.element.classList.contains("album-motion-art")).at(-1)!;
+  expect(flight.frames.at(-1)?.transform).toContain("scale(2.8,2.8)");
+  // The clone is scaled, so its radius is divided by the scale at each end: 12 / 1.06 at the start and 16 / 2.8 at the end.
+  expect(Number.parseFloat(String(flight.frames[0].borderRadius))).toBeCloseTo(12 / 1.06, 2);
+  expect(Number.parseFloat(String(flight.frames.at(-1)?.borderRadius))).toBeCloseTo(16 / 2.8, 2);
+});

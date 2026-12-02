@@ -17,6 +17,8 @@ type Run = {
   layer: HTMLElement;
   art: HTMLElement;
   from: DOMRect;
+  /** The source artwork's corner radius, so the flying clone can keep matching corners. */
+  radius: number;
   viewport: DOMRect;
   animations: Animation[];
   timers: ReturnType<typeof setTimeout>[];
@@ -24,6 +26,8 @@ type Run = {
   frames: number[];
 };
 const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
+const radiusOf = (element: Element) =>
+  Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
 const same = (a: AlbumRoute, b: AlbumRoute) =>
   a.page === b.page && a.context === b.context && a.search === b.search;
 const motionReduced = () =>
@@ -156,6 +160,7 @@ export class AlbumNavigation {
       layer,
       art: source,
       from,
+      radius: radiusOf(source),
       viewport,
       animations: [],
       timers: [],
@@ -163,6 +168,7 @@ export class AlbumNavigation {
       frames: [],
     };
     run.art = this.clone(run, source, from, "album-motion-art");
+    run.art.style.borderRadius = `${run.radius}px`;
     document.body.append(layer);
     this.run = run;
     this.expectedScroll = this.content.scrollTop;
@@ -240,7 +246,14 @@ export class AlbumNavigation {
       );
     });
   }
-  private fly(run: Run, to: DOMRect, reverse: boolean) {
+  private fly(run: Run, target: HTMLElement, reverse: boolean) {
+    const to = target.getBoundingClientRect();
+    const sx = to.width / run.from.width,
+      sy = to.height / run.from.height,
+      start = reverse ? 1 : 1.06,
+      end = radiusOf(target);
+    // The scale transform also scales the corners, so divide the radius by the scale at each end:
+    // the visible corners then grow smoothly from the source's radius to the target's, with no snap on landing.
     return this.animate(
       run,
       run.art,
@@ -249,9 +262,11 @@ export class AlbumNavigation {
           transform: reverse
             ? "translate3d(0,0,0) scale(1)"
             : `translate3d(${-0.03 * run.from.width}px,${-0.03 * run.from.height}px,0) scale(1.06)`,
+          borderRadius: `${run.radius / start}px`,
         },
         {
-          transform: `translate3d(${to.left - run.from.left}px,${to.top - run.from.top}px,0) scale(${to.width / run.from.width},${to.height / run.from.height})`,
+          transform: `translate3d(${to.left - run.from.left}px,${to.top - run.from.top}px,0) scale(${sx},${sy})`,
+          borderRadius: `${end / sx}px / ${end / sy}px`,
         },
       ],
       reverse ? 400 : 400,
@@ -379,7 +394,7 @@ export class AlbumNavigation {
         run.phase = "reverse";
         this.hide(run, target);
         this.scatter(run, card, true);
-        const flight = this.fly(run, target.getBoundingClientRect(), true);
+        const flight = this.fly(run, target, true);
         void this.settle(run, flight, target, () => {
           card.focus({ preventScroll: true });
         });
@@ -407,7 +422,7 @@ export class AlbumNavigation {
       }
       run.phase = "forward";
       this.hide(run, target);
-      const flight = this.fly(run, target.getBoundingClientRect(), false);
+      const flight = this.fly(run, target, false);
       this.details(run, false);
       void this.settle(run, flight, target, () => {
         if (origin.keyboard) this.focusHeading();
