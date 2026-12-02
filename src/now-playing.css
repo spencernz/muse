@@ -577,3 +577,14 @@
 .now-information { justify-content: flex-start; }
 .now-text { flex: 0 1 auto; }
 .now-information .now-actions { margin-left: 8px; }
+/* The sticky visual is its own stacking layer, so the page content (z-index 1) sits above its dock.
+   Clicks pass through the transparent layout boxes and stop only on real content. */
+.now-page--visual .now-main,
+.now-page--visual .now-stage,
+.now-page--visual .now-left { pointer-events: none; }
+.now-page--visual .now-information,
+.now-page--visual .now-playback,
+.now-page--visual .now-lyrics { pointer-events: auto; }
+.now-page--idle .now-information,
+.now-page--idle .now-playback { pointer-events: none; }
+.now-page--hidden .now-lyrics { pointer-events: none; }

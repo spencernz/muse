@@ -47,3 +47,4 @@
   - The deb now `conflicts`/`replaces` `muse-player`.
 - Two earlier review findings that applied here are also fixed: Escape now closes Now Playing while the inline visual is open, and the status live region always stays in the accessibility tree.
 - Final checks: `make typecheck` and `make lint` passed; `npx vitest run`: 25 files, 141 tests passed.
+- Regression (2026-12-02): after the visual became `position: sticky`, its dock stopped responding to clicks. Sticky creates a stacking context, so the dock (z 3 inside it) ended up below the page content (z 1), whose transparent layout boxes caught the clicks. Fix: `pointer-events: none` on `.now-main`, `.now-stage` and `.now-left` in visual mode, and `auto` on the song info, playback and lyrics. The idle and hidden states turn them off again, and focus restores them.
