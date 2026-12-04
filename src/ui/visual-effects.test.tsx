@@ -11,9 +11,9 @@ vi.mock('../visualizer/audio-analyzer',()=>({audioAnalyzer:{subscribe:(listener:
 vi.mock('../visualizer/engine',()=>({VisualizerEngine:class{constructor(){state.construct();}update=state.update;dispose=state.dispose;}}));
 afterEach(()=>{cleanup();vi.clearAllMocks();localStorage.clear();vi.restoreAllMocks();});
 
-it('offers three modes and no colour or tuning controls, switching modes without recreating audio analysis or graphics',async()=>{
+it('offers four modes and no colour or tuning controls, switching modes without recreating audio analysis or graphics',async()=>{
  const user=userEvent.setup();render(<VisualEffectsTab/>);expect(screen.getByRole('status')).toHaveTextContent('');expect(screen.getByRole('status')).toHaveClass('visual-status--empty');
- expect(within(screen.getByRole('group',{name:'Visual effect'})).getAllByRole('button').map(button=>button.textContent)).toEqual(['Swirling smoke','Rising mist','Kaleido prism']);
+ expect(within(screen.getByRole('group',{name:'Visual effect'})).getAllByRole('button').map(button=>button.textContent)).toEqual(['Swirling smoke','Rising mist','Kaleido prism','Colour powder']);
  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
  for(const name of ['Rising mist','Kaleido prism','Swirling smoke'])await user.click(screen.getByRole('button',{name}));
  expect(screen.queryByRole('button',{name:/settings/i})).not.toBeInTheDocument();expect(screen.queryByRole('slider')).not.toBeInTheDocument();

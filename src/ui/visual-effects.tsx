@@ -8,7 +8,7 @@ import { VisualizerEngine } from '../visualizer/engine';
 import { loadPreferences, savePreferences } from '../visualizer/preferences';
 import { modes, type AnalysisStatus, type VisualPreferences } from '../visualizer/types';
 
-const modeNames = { smoke: 'Swirling smoke', mist: 'Rising mist', prism: 'Kaleido prism' } as const;
+const modeNames = { smoke: 'Swirling smoke', mist: 'Rising mist', prism: 'Kaleido prism', powder: 'Colour powder' } as const;
 const statusNames: Record<AnalysisStatus, string | null> = { starting: null, live: null, paused: 'Paused', stale: 'Audio signal interrupted · playback is unaffected', unavailable: 'Ambient preview · audio analysis is unavailable' };
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest('input,textarea,select,[contenteditable="true"]');
 

@@ -15,10 +15,11 @@ float sampleMistFFT(sampler2D fft, float x){
 
 export const vertexShader = `attribute vec2 aPos; varying vec2 vUv; void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
 
-/** Pass 1: advects three mist densities (deep, mid, wispy) through a curl-noise velocity field into a ping-pong framebuffer. */
+/** Pass 1: advects three mist densities (deep, mid, wispy) through a curl-noise velocity field into a ping-pong framebuffer; for colour powder, kicks throw dense grainy clumps into one channel each. */
 export const advectShader = `precision highp float; varying vec2 vUv;
 uniform sampler2D uPrev; uniform sampler2D uFFT; uniform vec2 uRes; uniform vec2 uCenter;
 uniform float uTime, uDt, uMode, uBass, uMid, uHigh, uKick, uForce, uFlow, uDecay, uSoft, uSeed, uInit;
+uniform vec4 uBurst[6]; // colour powder throws: uv x, uv y, age in seconds (< 0 = unused), colour channel 0..2
 ${noise}
 float smokeTuft(vec2 p, vec2 center, float radius, float t, float seed){
   vec2 d = p - center;
@@ -61,6 +62,20 @@ void main(){
     float waveEnv = exp(-(dRing * dRing) * 2.4) + 0.45 * exp(-distC * 1.8);
     vec2 bassPush = dirOut * waveEnv * (0.22 * bass + 0.95 * flux);
     vel = bigSwirl + fineSwirl + bassPush + vec2(0.07, 0.045);
+  } else if (uMode > 2.5) {
+    // Colour powder, thrown up like at a colour run: each throw rises as a buoyant plume that churns into billows,
+    // then hangs and drifts; the air keeps a slow swirl driven by the music.
+    vel = curl(p * 2.2, vec2(t * 0.08 + uSeed * 2.0, -t * 0.06)) * (0.08 + 0.30 * mid + 0.20 * high) + vec2(0.03, 0.02);
+    for (int i = 0; i < 6; i++) {
+      vec4 b = uBurst[i];
+      if (b.z < 0.0 || b.z > 3.0) continue;
+      vec2 src = (b.xy - 0.5) * vec2(aspect, 1.0) + vec2(sin(b.x * 40.0) * 0.12 * b.z, 0.62 * b.z / (1.0 + b.z));
+      vec2 d = p - src; float r2 = dot(d, d);
+      float reach = 0.13 + b.z * 0.26;
+      float shell = exp(-r2 / (reach * reach));
+      float lift = exp(-b.z * 1.1) * (0.55 + 0.5 * flux);
+      vel += vec2(sin(b.x * 40.0) * 0.18, 1.0) * shell * lift + curl(p * 4.2 + b.xy * 9.0, vec2(b.z * 0.5, -b.z * 0.3)) * shell * (0.35 + 0.9 * exp(-b.z * 0.8));
+    }
   } else {
     float freqX = pow(clamp(uv.x, 0.02, 0.96), 1.2) * 0.78 + 0.02;
     float localSpec = sampleMistFFT(uFFT, freqX) * uForce;
@@ -97,6 +112,20 @@ void main(){
     float wisp = exp(-(dLine * dLine) / (0.0055 * wScale)) * smoothstep(0.45, 0.85, nLine);
     e.r += wisp * 0.15;
     e.g += wisp * 0.13;
+  } else if (uMode > 2.5) {
+    for (int i = 0; i < 6; i++) {
+      vec4 b = uBurst[i];
+      if (b.z < 0.0 || b.z > 0.45) continue;   // released over ~0.45 s from a rising point, so it trails a plume
+      vec2 src = (b.xy - 0.5) * vec2(aspect, 1.0) + vec2(sin(b.x * 40.0) * 0.12 * b.z, 0.62 * b.z / (1.0 + b.z));
+      vec2 d = p - src;
+      float rad = 0.08 + b.z * 0.18;
+      float n = fbm(p * 7.5 + b.xy * 13.0 + vec2(b.z * 2.0, 0.0));
+      float dist = length(d * vec2(1.0, 0.8)) + (n - 0.5) * rad * 1.5;
+      float clumps = smoothstep(0.36, 0.72, fbm(p * 13.0 + b.xy * 5.0 + vec2(0.0, b.z * 2.0)));
+      float puff = (1.0 - smoothstep(rad * 0.25, rad, dist)) * (0.35 + 0.65 * clumps) * (1.0 - b.z / 0.45);
+      vec3 channel = b.w < 0.5 ? vec3(1.0, 0.0, 0.0) : (b.w < 1.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+      e += channel * puff * 0.5;
+    }
   } else {
     float freqX = pow(clamp(uv.x, 0.02, 0.96), 1.2) * 0.78 + 0.02;
     float spec = sampleMistFFT(uFFT, freqX);
@@ -125,7 +154,7 @@ void main(){
   vec3 bg = vec3(0.014, 0.016, 0.036) + uColA * 0.04;
   vec3 col = bg;
 
-  if (uMode < 1.5) {
+  if (uMode < 1.5 || uMode > 2.5) {
     vec2 px = uTexel * mix(0.6, 2.2, uSoft);
     vec3 mCenter = texture2D(uMist, uv).rgb;
     vec3 mBlur = (
@@ -153,6 +182,12 @@ void main(){
     float crest = smoothstep(0.55, 0.95, m.b * 0.65 + m.g * 0.45);
     col = mix(col, uColD, crest * 0.32);
     col *= (1.0 + lightDot * 0.55 * smoothstep(0.05, 0.35, dC));
+    if (uMode > 2.5) {
+      // powder: fine static grain and denser, more saturated clumps
+      float grain = hash(floor(gl_FragCoord.xy * 0.7));
+      col *= 0.86 + 0.28 * grain * smoothstep(0.02, 0.40, dC);
+      col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.18);
+    }
   } else {
     float folds = 5.0 + floor(fract(uSeed * 1.37) * 3.0);
     float r = length(p);

@@ -3,11 +3,11 @@ import { modes } from "./types";
 import { defaultPreferences, loadPreferences, savePreferences, validatePreferences } from "./preferences";
 import { randomPalette, rgb } from "./palettes";
 import { renderSize, simulationSize } from "./render-quality";
-import { VisualSignals } from "./signals";
+import { PowderThrows, VisualSignals } from "./signals";
 import { fogDecay } from "./engine";
 
 it("offers exactly three modes and mixes four vivid colours at random", () => {
- expect(modes).toEqual(["smoke", "mist", "prism"]);
+ expect(modes).toEqual(["smoke", "mist", "prism", "powder"]);
  for (const seed of [0, 0.25, 0.5, 0.75, 0.99]) {
   const palette = randomPalette(() => seed);
   expect(palette).toHaveLength(4);
@@ -66,4 +66,18 @@ it("auto-levels quiet audio so it drives the visual about as strongly as loud au
  expect(quiet.bass).toBeGreaterThan(0.6); expect(Math.abs(quiet.bass - loud.bass)).toBeLessThan(0.1);
  const silent = new VisualSignals(); for (let i = 0; i < 240; i++) silent.step(1 / 60, { bass: 0.01, mid: 0.01, high: 0.01 }, 1, 1);
  expect(silent.bass).toBeLessThan(0.1);
+});
+
+it("throws colour powder on kicks (at most every 0.16 s), drifts softly without music, and keeps six throws for three seconds", () => {
+ const throws = new PowderThrows(() => 0.5);
+ const live = (time: number, kick: number) => Array.from(throws.step(time, kick, true));
+ expect(live(0, 0).every((v) => v === -1)).toBe(true);
+ let d = live(1, 0.9); expect(d[0]).toBeCloseTo(0.5, 5); expect(d[1]).toBeCloseTo(0.21, 5); expect(d[2]).toBe(0);
+ d = live(1.1, 0.9); expect(d[6]).toBe(-1);                       // too soon after the last throw
+ for (let i = 1; i <= 8; i++) live(1 + i * 0.2, 0.9);
+ d = live(2.8, 0); expect(d.filter((_, i) => i % 4 === 2 && d[i] >= 0)).toHaveLength(6);
+ d = live(9, 0); expect(d.every((v) => v === -1)).toBe(true);    // all older than three seconds
+ const idle = new PowderThrows(() => 0.2);
+ expect(idle.step(0, 0, false)[2]).toBe(0); expect(idle.step(1, 0, false)[6]).toBe(-1); expect(idle.step(1.6, 0, false)[6]).toBe(0);
+ expect(fogDecay("powder", 1 / 60)).toBeGreaterThan(fogDecay("smoke", 1 / 60));
 });

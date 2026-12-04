@@ -3,7 +3,7 @@ import { randomPalette, rgb } from "./palettes";
 import { useMuse } from "../store";
 import { renderSize } from "./render-quality";
 import { AtmosphereRenderer } from "./renderer";
-import { VisualSignals } from "./signals";
+import { PowderThrows, VisualSignals } from "./signals";
 import { modes, type Palette, type VisualPreferences } from "./types";
 
 /* Colours and pattern seed are kept per song outside the engine, so remounting mid-song (switching apps, minimising) keeps them. */
@@ -18,14 +18,15 @@ function lookFor(track: string | undefined) {
 /* Fixed, tuned settings: the user asked for no settings panel. */
 const FORCE = 1.45, FLOW = 1, TRAILS = 0.78, SOFTNESS = 0.35, SMOOTHING = 0.25;
 export function fogDecay(mode: VisualPreferences["mode"], dt: number) {
- const perFrame = mode === "mist" ? 0.955 + TRAILS * 0.032 : 0.94 + TRAILS * 0.055;
+ // Powder hangs in the air longest, mist next, smoke clears fastest.
+ const perFrame = mode === "powder" ? 0.978 + TRAILS * 0.015 : mode === "mist" ? 0.955 + TRAILS * 0.032 : 0.94 + TRAILS * 0.055;
  return Math.pow(perFrame, Math.max(0, dt) * 60);
 }
 
 /** Runs the visual: one animation loop, audio shaping, adaptive resolution and a calm fallback without WebGL. */
 export class VisualizerEngine {
  private renderer: AtmosphereRenderer | undefined; private frame = 0; private last = 0; private time = 0; private quality = 1; private slow = 0; private fast = 0;
- private signals = new VisualSignals(SMOOTHING); private fft = new Uint8Array(64); private seed: number; private observer: ResizeObserver; private destroyed = false; private fallbackCanvas: HTMLCanvasElement | undefined; private interval = 1 / 60;
+ private signals = new VisualSignals(SMOOTHING); private fft = new Uint8Array(64); private seed: number; private observer: ResizeObserver; private destroyed = false; private fallbackCanvas: HTMLCanvasElement | undefined; private interval = 1 / 60; private powder = new PowderThrows(); private noThrows = new Float32Array(24).fill(-1);
  private palette: Palette; private colours: [number, number, number][]; private target: [number, number, number][]; private track: string | undefined; private stopTrack: () => void;
  constructor(private canvas: HTMLCanvasElement, private preferences: VisualPreferences, private reduced: boolean, private onFallback: () => void) {
   // Each song gets a fresh random colour mix; the visual blends into it.
@@ -91,7 +92,8 @@ export class VisualizerEngine {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) this.colours[i][j] += (this.target[i][j] - this.colours[i][j]) * blend;
   try {
    this.renderer.draw({
-    mode: modes.indexOf(mode) as 0 | 1 | 2, time: t, dt,
+    mode: modes.indexOf(mode) as 0 | 1 | 2 | 3, time: t, dt,
+    bursts: mode === "powder" ? this.powder.step(t, this.signals.kick, live) : this.noThrows,
     bass: Math.max(this.signals.bass, idleBass) * gain, mid: Math.max(this.signals.mid, idleMid) * gain, high: Math.max(this.signals.high, idleHigh) * gain, kick: this.signals.kick * gain,
     phase: this.signals.flowPhase, seed: this.seed, gain, decay: fogDecay(mode, dt), force: FORCE, flow: FLOW, softness: SOFTNESS,
     center: [0.5 + 0.22 * Math.sin(t * 0.37), 0.5 + 0.14 * Math.cos(t * 0.29)], colours: this.colours, fft: this.fft,

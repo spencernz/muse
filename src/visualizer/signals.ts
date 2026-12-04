@@ -19,3 +19,22 @@ export class VisualSignals {
   return this;
  }
 }
+
+/** Colour powder throws (colour-run style, thrown upward from low down): a kick throws a clump (at most every 0.16 s); with no music, a soft one every 1.5 s.
+ * Up to six are live; each is (uv x, uv y, age, colour channel) for the shader, with age -1 marking an empty slot. */
+export class PowderThrows {
+ private list: { x: number; y: number; born: number; channel: number }[] = []; private last = -1e9; private channel = 0;
+ readonly data = new Float32Array(24);
+ constructor(private random: () => number = Math.random) {}
+ step(time: number, kick: number, live: boolean) {
+  if (live ? kick > 0.5 && time - this.last > 0.16 : time - this.last > 1.5) {
+   this.last = time;
+   this.channel = (this.channel + 1 + Math.floor(this.random() * 2)) % 3;
+   this.list.push({ x: 0.15 + this.random() * 0.7, y: 0.1 + this.random() * 0.22, born: time, channel: this.channel });   // thrown up from the lower part of the screen
+  }
+  this.list = this.list.filter((b) => time - b.born < 3).slice(-6);
+  this.data.fill(-1);
+  this.list.forEach((b, i) => this.data.set([b.x, b.y, time - b.born, b.channel], i * 4));
+  return this.data;
+ }
+}

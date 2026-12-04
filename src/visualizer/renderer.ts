@@ -2,9 +2,11 @@ import { advectShader, displayShader, vertexShader } from "./shaders";
 import { simulationSize } from "./render-quality";
 
 export interface RenderFrame {
- mode: 0 | 1 | 2; time: number; dt: number; bass: number; mid: number; high: number; kick: number; phase: number;
+ mode: 0 | 1 | 2 | 3; time: number; dt: number; bass: number; mid: number; high: number; kick: number; phase: number;
  seed: number; gain: number; decay: number; force: number; flow: number; softness: number; center: [number, number];
  colours: readonly (readonly [number, number, number])[]; fft: Uint8Array;
+ /** Colour powder throws, 6 × (x, y, age, channel); age < 0 = empty. */
+ bursts: Float32Array;
 }
 interface Program { program: WebGLProgram; uniforms: Record<string, WebGLUniformLocation | null> }
 
@@ -73,13 +75,14 @@ export class AtmosphereRenderer {
   if (!this.textures.length) return;
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fftTexture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, f.fft.length, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, f.fft);
-  if (f.mode < 2) {
+  if (f.mode !== 2) {   // the prism draws directly; the fog modes (smoke, mist, powder) advect first
    const { program, uniforms: u } = this.advect; gl.useProgram(program);
    gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffers[1 - this.read]); gl.viewport(0, 0, this.simWidth, this.simHeight);
    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.textures[this.read]); gl.uniform1i(u.uPrev, 0); gl.uniform1i(u.uFFT, 1);
    gl.uniform2f(u.uRes, this.simWidth, this.simHeight); gl.uniform2f(u.uCenter, f.center[0], f.center[1]);
    const values: Record<string, number> = { uTime: f.time, uDt: f.dt, uMode: f.mode, uBass: f.bass, uMid: f.mid, uHigh: f.high, uKick: f.kick, uForce: f.force, uFlow: f.flow, uDecay: f.decay, uSoft: f.softness, uSeed: f.seed, uInit: this.needsInit ? 1 : 0 };
    for (const name in values) gl.uniform1f(u[name] ?? null, values[name]);
+   gl.uniform4fv(u["uBurst[0]"] ?? null, f.bursts);
    gl.drawArrays(gl.TRIANGLES, 0, 6); this.read = 1 - this.read; this.needsInit = false;
   }
   const { program, uniforms: u } = this.display; gl.useProgram(program);
