@@ -7,7 +7,7 @@ import { PowderThrows, VisualSignals } from "./signals";
 import { fogDecay } from "./engine";
 
 it("offers exactly three modes and mixes four vivid colours at random", () => {
- expect(modes).toEqual(["smoke", "mist", "prism", "powder"]);
+ expect(modes).toEqual(["smoke", "mist", "prism", "powder", "paint"]);
  for (const seed of [0, 0.25, 0.5, 0.75, 0.99]) {
   const palette = randomPalette(() => seed);
   expect(palette).toHaveLength(4);

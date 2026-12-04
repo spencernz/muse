@@ -3,6 +3,8 @@ import { randomPalette, rgb } from "./palettes";
 import { useMuse } from "../store";
 import { renderSize } from "./render-quality";
 import { AtmosphereRenderer } from "./renderer";
+import { coverCanvas, PaintingRenderer } from "./painting";
+import { artwork } from "../native";
 import { PowderThrows, VisualSignals } from "./signals";
 import { modes, type Palette, type VisualPreferences } from "./types";
 
@@ -27,23 +29,49 @@ export function fogDecay(mode: VisualPreferences["mode"], dt: number) {
 export class VisualizerEngine {
  private renderer: AtmosphereRenderer | undefined; private frame = 0; private last = 0; private time = 0; private quality = 1; private slow = 0; private fast = 0;
  private signals = new VisualSignals(SMOOTHING); private fft = new Uint8Array(64); private seed: number; private observer: ResizeObserver; private destroyed = false; private fallbackCanvas: HTMLCanvasElement | undefined; private interval = 1 / 60; private powder = new PowderThrows(); private noThrows = new Float32Array(24).fill(-1);
+ private painting: PaintingRenderer | undefined; private paintUnavailable = false; private painted: string | null | undefined = null; private coverToken = 0;
  private palette: Palette; private colours: [number, number, number][]; private target: [number, number, number][]; private track: string | undefined; private stopTrack: () => void;
  constructor(private canvas: HTMLCanvasElement, private preferences: VisualPreferences, private reduced: boolean, private onFallback: () => void) {
   // Each song gets a fresh random colour mix; the visual blends into it.
   this.track = useMuse.getState().playback.current?.id;
   const look = lookFor(this.track); this.palette = look.palette; this.seed = look.seed; this.colours = this.palette.map(rgb); this.target = this.colours.map((c) => [...c] as [number, number, number]);
-  this.stopTrack = useMuse.subscribe((state) => { const id = state.playback.current?.id; if (id !== this.track) { this.track = id; this.palette = lookFor(id).palette; this.target = this.palette.map(rgb); if (!this.renderer) this.paintFallback(); } });
+  this.stopTrack = useMuse.subscribe((state) => { const id = state.playback.current?.id; if (id !== this.track) { this.track = id; this.palette = lookFor(id).palette; this.target = this.palette.map(rgb); if (!this.renderer) this.paintFallback(); this.syncPainting(); } });
   try { this.renderer = new AtmosphereRenderer(canvas); } catch { this.renderer = undefined; }
   this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(canvas); this.resize();
   if (!this.renderer) { this.paintFallback(); this.onFallback(); return; }
+  this.syncPainting();
   this.frame = requestAnimationFrame(this.draw);
  }
  update(preferences: VisualPreferences, reduced: boolean) {
   const changed = preferences.mode !== this.preferences.mode;
   this.preferences = preferences; this.reduced = reduced;
   if (changed) this.renderer?.clear();
-  if (!this.renderer) this.paintFallback();
+  if (!this.renderer) this.paintFallback(); else this.syncPainting();
  }
+ /** Oil painting draws the cover with its own WebGL2 canvas over the fog one; without WebGL2 it falls back to the smoke. */
+ private syncPainting() {
+  const want = this.preferences.mode === "paint" && !this.paintUnavailable && !this.destroyed;
+  if (!want) { if (this.painting) { this.painting.dispose(); this.painting = undefined; this.painted = null; this.canvas.style.visibility = ""; } return; }
+  if (!this.painting) {
+   const host = this.canvas.parentElement; if (!host) return;
+   try { this.painting = new PaintingRenderer(host); } catch { this.paintUnavailable = true; return; }
+   this.canvas.style.visibility = "hidden";
+  }
+  const track = useMuse.getState().playback.current;
+  const id = track?.id;
+  if (id === this.painted) return;
+  const paintOver = this.painted !== null; this.painted = id;
+  const token = ++this.coverToken, title = track?.title ?? "", artist = track?.artist ?? "";
+  const paint = (image: HTMLImageElement | null) => {
+   if (token !== this.coverToken || !this.painting) return;
+   try { this.painting.setCover(coverCanvas(image, title, artist), this.time, paintOver); } catch { this.dropPainting(); }
+  };
+  const src = artwork(track?.cover);
+  if (!src) { paint(null); return; }
+  const image = new Image(); image.crossOrigin = "anonymous"; image.decoding = "async";
+  image.onload = () => paint(image); image.onerror = () => paint(null); image.src = src;
+ }
+ private dropPainting() { this.painting?.dispose(); this.painting = undefined; this.paintUnavailable = true; this.canvas.style.visibility = ""; }
  private resize() {
   const bounds = this.canvas.getBoundingClientRect();
   const size = renderSize(bounds.width, bounds.height, window.devicePixelRatio || 1, this.quality);
@@ -90,9 +118,14 @@ export class VisualizerEngine {
   const idleHigh = live ? 0 : 0.08 + 0.04 * Math.sin(t * 1.5);
   const mode = this.preferences.mode, blend = 1 - Math.exp(-dt / 0.35);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) this.colours[i][j] += (this.target[i][j] - this.colours[i][j]) * blend;
+  if (this.painting) {
+   try { this.painting.draw(t, dt, { bass: Math.max(this.signals.bass, idleBass) * gain, mid: Math.max(this.signals.mid, idleMid) * gain, high: Math.max(this.signals.high, idleHigh) * gain, kick: this.signals.kick * gain }, this.reduced); }
+   catch { this.dropPainting(); }
+   return;
+  }
   try {
    this.renderer.draw({
-    mode: modes.indexOf(mode) as 0 | 1 | 2 | 3, time: t, dt,
+    mode: (mode === "paint" ? 0 : modes.indexOf(mode)) as 0 | 1 | 2 | 3, time: t, dt,
     bursts: mode === "powder" ? this.powder.step(t, this.signals.kick, live) : this.noThrows,
     bass: Math.max(this.signals.bass, idleBass) * gain, mid: Math.max(this.signals.mid, idleMid) * gain, high: Math.max(this.signals.high, idleHigh) * gain, kick: this.signals.kick * gain,
     phase: this.signals.flowPhase, seed: this.seed, gain, decay: fogDecay(mode, dt), force: FORCE, flow: FLOW, softness: SOFTNESS,
@@ -104,5 +137,5 @@ export class VisualizerEngine {
   if (dt > this.interval * 1.5) { this.fast = 0; if (++this.slow > 90 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality * 0.8); this.slow = 0; this.resize(); } }
   else { this.slow = Math.max(0, this.slow - 1); if (dt < this.interval * 1.15 && ++this.fast > 600 && this.quality < 1) { this.quality = Math.min(1, this.quality * 1.15); this.fast = 0; this.resize(); } }
  };
- dispose() { this.stopTrack(); this.destroyed = true; cancelAnimationFrame(this.frame); this.observer.disconnect(); this.renderer?.dispose(); this.renderer = undefined; this.fallbackCanvas?.remove(); }
+ dispose() { this.stopTrack(); this.destroyed = true; cancelAnimationFrame(this.frame); this.observer.disconnect(); this.renderer?.dispose(); this.renderer = undefined; this.fallbackCanvas?.remove(); this.painting?.dispose(); this.painting = undefined; this.canvas.style.visibility = ""; }
 }

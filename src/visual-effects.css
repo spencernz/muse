@@ -39,3 +39,4 @@ dialog.visual-effects--fullscreen{position:fixed;inset:0;width:100vw;height:100d
 /* The status live region stays in the accessibility tree so changes are announced; it takes no space while empty. */
 .visual-status--empty{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .visual-fallback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.visual-painting{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}

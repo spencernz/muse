@@ -1,4 +1,4 @@
-export const modes = ["smoke", "mist", "prism", "powder"] as const;
+export const modes = ["smoke", "mist", "prism", "powder", "paint"] as const;
 export type VisualMode = typeof modes[number];
 export interface VisualPreferences { mode: VisualMode; lyrics: boolean }
 export interface NativeAudioFrame { trackId: string | null; epoch:number; sequence:number; playing:boolean; available:boolean; bands:number[]; waveform:number[]; pcm?:number[]; rms:number; bass:number; mids:number; treble:number }
