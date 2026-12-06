@@ -169,6 +169,7 @@
 - The shared `OutputGraph::reader(generation)` replaces the plan's test-only helper.
 - The Now Playing Vocals button sits in the toolbar end group before AirPlay / audio output. This keeps the visual-split-button cycle's start-group order. Player bar order: time, volume, vocals, output, queue.
 - The final review found that Remove can overshoot full scale on hot masters (peak 1.078 on a 0 dBFS square). Fixed with a tanh soft ceiling above 0.9, applied only while Reduce or Remove is active. Off is still bypassed. Test `hot_master_never_exceeds_full_scale` went RED, then GREEN.
+- 2026-12-07: The user found the slashed mic looked like mute. The button now always uses `MicVocal`, with a tint for Reduce and Remove (`.vocals-toggle.active` in `src/controls.css`) and a `.vocals-dot` for Remove. The vocals test asserts the dot appears for Remove only (RED, then GREEN).
 - Deferred minors from the review:
   - subnormal floats in filter state during silence (Intel cost only);
   - `aria-pressed` alongside a stateful label is redundant;

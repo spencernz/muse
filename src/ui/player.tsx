@@ -6,7 +6,6 @@ import {
   Heart,
   ListMusic,
   Maximize2,
-  MicOff,
   MicVocal,
   Music2,
   Pause,
@@ -284,13 +283,17 @@ function VocalsButton({ size }: { size: number }) {
   const on = vocals !== "off";
   return (
     <button
-      className={on ? "iconbtn active" : "iconbtn"}
+      className={on ? "iconbtn vocals-toggle active" : "iconbtn vocals-toggle"}
       aria-label={name}
       title={name}
       aria-pressed={on}
       onClick={() => void useMuse.getState().control({ action: "vocals", mode: next })}
     >
-      {on ? <MicVocal size={size} /> : <MicOff size={size} />}
+      {/* The same mic in every state: a crossed-out mic would read as mute. */}
+      <span className="vocals-icon">
+        <MicVocal size={size} />
+        {vocals === "remove" && <span className="vocals-dot" aria-hidden="true" />}
+      </span>
     </button>
   );
 }

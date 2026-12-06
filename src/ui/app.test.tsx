@@ -1135,10 +1135,13 @@ it("cycles vocal reduction from the player bar and Now Playing", async () => {
   expect(vocals()).toHaveAccessibleName("Vocals: Reduce");
   expect(vocals()).toHaveAttribute("aria-pressed", "true");
   expect(vocals()).toHaveClass("active");
+  expect(vocals().querySelector(".vocals-dot")).toBeNull();
   await user.click(vocals());
   await waitFor(() => expect(api.player).toHaveBeenLastCalledWith({ action: "vocals", mode: "remove" }));
   act(() => useMuse.setState((s) => ({ playback: { ...s.playback, vocals: "remove" } })));
   expect(vocals()).toHaveAccessibleName("Vocals: Remove");
+  // Remove adds a corner dot so it reads differently from Reduce.
+  expect(vocals().querySelector(".vocals-dot")).not.toBeNull();
   await user.click(vocals());
   await waitFor(() => expect(api.player).toHaveBeenLastCalledWith({ action: "vocals", mode: "off" }));
 
