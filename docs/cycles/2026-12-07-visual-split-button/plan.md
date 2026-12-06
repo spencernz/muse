@@ -25,4 +25,5 @@
 - `npx vitest run`: passed (21 files, 150 tests).
 - `make typecheck`: passed.
 - `make lint`: passed.
+- Rebuilt and installed to `/Applications/MiMu.app` with `npm run bundle -- --bundles app`.
 - Not run: manual inspection in the desktop app at normal and narrow widths (menu placement, light theme, idle fade). Criterion 7 is checked only by CSS review so far.

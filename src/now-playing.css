@@ -523,7 +523,9 @@
   .now-lyrics { order: 2; flex: 1; height: auto; min-height: 240px; max-width: none; }
   .now-page--visual .now-lyrics { display: none; }
   /* Bleed through .now-main's 16px side padding so the bar's background reaches both window edges. */
-  .now-playback { position: sticky; bottom: 0; z-index: 2; margin-inline: -20px; padding: 12px 20px 16px; background: linear-gradient(transparent, var(--now-background) 35%); }
+  .now-playback { position: sticky; bottom: 0; z-index: 2; margin-inline: -20px; padding: 12px 20px 16px; background: linear-gradient(color-mix(in srgb, var(--now-background) 88%, transparent), var(--now-background) 40px); }
+  /* The fade starts above the seek bar, so lyrics scrolling under the controls disappear before they reach it. */
+  .now-page:not(.now-page--visual) .now-playback::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 72px; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--now-background) 88%, transparent)); }
   .now-toolbar { margin-top: 12px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0; }
   .now-toolbar-end { gap: 0; }
   .now-toolbar-start, .now-toolbar-end { gap: 0; }
