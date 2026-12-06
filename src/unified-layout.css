@@ -200,8 +200,20 @@
 }
 
 .scan-status {
-  margin-bottom: 16px;
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 16px;
+  bottom: 16px;
+  width: max-content;
+  max-width: min(26rem, calc(100% - 32px));
+  border: 1px solid var(--muse-line-strong);
   background: var(--muse-raised);
+}
+
+.app--now .scan-status {
+  inset-inline: 16px auto;
+  top: 48px;
+  bottom: auto;
 }
 
 .player {

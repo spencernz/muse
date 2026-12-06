@@ -144,6 +144,40 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it("keeps brief scans quiet and shows sustained progress outside the page", () => {
+  vi.useFakeTimers();
+  try {
+    render(<App />);
+    const progress = (running: boolean, scanned = 0, current = "") =>
+      act(() => {
+        useMuse.setState((state) => ({ scan: { ...state.scan, running, scanned, current } }));
+      });
+    const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    const folders = () => screen.queryByRole("button", { name: "View folders" });
+
+    progress(true);
+    advance(200);
+    expect(folders()).toBeNull();
+    progress(false);
+    advance(1000);
+    expect(folders()).toBeNull();
+
+    progress(true);
+    advance(600);
+    progress(true, 15, "album track.flac");
+    advance(400);
+    const viewFolders = screen.getByRole("button", { name: "View folders" });
+    expect(screen.getByRole("main")).not.toContainElement(viewFolders);
+    expect(screen.getByText("Indexing · 15 checked · album track.flac")).toBeVisible();
+    progress(true, 16, "next track.flac");
+    expect(screen.getByText("Indexing · 16 checked · next track.flac")).toBeVisible();
+    progress(false);
+    expect(folders()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("keeps the player visible across navigation and displays embedded artwork", async () => {
   const user = userEvent.setup();
   render(<App />);

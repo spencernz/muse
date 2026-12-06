@@ -36,6 +36,27 @@ import { useAppearance } from "../appearance";
 import { useAlbumNavigation } from "../use-album-navigation";
 import { AiPlaylistDialog } from "./ai-playlist";
 
+function ScanStatus() {
+  const scan = useMuse((s) => s.scan);
+  const navigate = useMuse((s) => s.navigate);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div className="scan-status">
+      <LoaderCircle className="spin" size={13} aria-hidden="true" />
+      <span role="status">
+        Indexing · {scan.scanned.toLocaleString()} checked
+        {scan.current ? ` · ${scan.current}` : ""}
+      </span>
+      <button onClick={() => navigate("settings", "sources")}>View folders</button>
+    </div>
+  );
+}
+
 export function App() {
   useEffect(()=>installScrollbarActivity(),[]);
   const [fullscreen,setFullscreen]=useState(false);
@@ -91,7 +112,7 @@ export function App() {
     error = useMuse((s) => s.error),
     notice = useMuse((s) => s.notice),
     importing = useMuse((s) => s.importing),
-    scan = useMuse((s) => s.scan);
+    scanning = useMuse((s) => s.scan.running);
   const content = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const wasNow = useRef(false);
@@ -310,18 +331,6 @@ export function App() {
                 </div>
               </nav>
             )}
-            {scan.running && (
-              <div className="scan-status" role="status">
-                <LoaderCircle className="spin" size={13} />
-                <span>
-                  Indexing · {scan.scanned.toLocaleString()} checked
-                  {scan.current ? ` · ${scan.current}` : ""}
-                </span>
-                <button onClick={() => navigate("settings")}>
-                  View folders
-                </button>
-              </div>
-            )}
             {(error || notice) && (
               <div
                 className={`notice ${error ? "notice-error" : ""}`}
@@ -364,6 +373,7 @@ export function App() {
               <SongsScreen key={`${page}:${context}`} />
             )}
           </main>
+          {scanning && <ScanStatus />}
         </div>
       </div>
       {page !== "now" && <MiniPlayer />}
