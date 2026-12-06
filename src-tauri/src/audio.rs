@@ -136,6 +136,10 @@ impl Audio {
                     outputs,
                     graph: crate::output::OutputGraph::with_tap(analysis.tap.clone()),
                 };
+                engine.graph.vocals.store(
+                    engine.playback.vocals.to_u8(),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
                 if !engine.playback.queue.is_empty()
                     && !engine
                         .playback
@@ -156,7 +160,8 @@ impl Audio {
                     match receiver.recv_timeout(Duration::from_millis(200)) {
                         Ok(message) => {
                             engine.playback.error = None;
-                            let is_output=message.request.action=="output";
+                            // A rejected output or vocals choice keeps the current track playing.
+                            let is_output=matches!(message.request.action.as_str(),"output"|"vocals");
                             let reset_analysis=matches!(message.request.action.as_str(),"pause"|"resume"|"toggle"|"clear");
                             let result = engine.command(message.request);
                             if reset_analysis && result.is_ok() { engine.graph.tap.reset(); }
@@ -498,6 +503,15 @@ impl Engine {
                 if let Some(sink) = &self.sink {
                     sink.set_volume(self.playback.volume);
                 }
+            }
+            "vocals" => {
+                // Applies live in the output reader; the sink and stream are untouched.
+                let mode = crate::vocals::VocalMode::parse(r.mode.as_deref().unwrap_or(""))
+                    .ok_or("Choose Off, Reduce or Remove.")?;
+                self.playback.vocals = mode;
+                self.graph
+                    .vocals
+                    .store(mode.to_u8(), std::sync::atomic::Ordering::Relaxed);
             }
             "shuffle" => {
                 self.playback.shuffle = !self.playback.shuffle;

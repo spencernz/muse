@@ -18,6 +18,7 @@ mod playlist_art;
 pub mod providers;
 mod queue;
 mod remote_audio;
+pub mod vocals;
 pub mod scanner;
 
 use audio::{Audio, PlayerRequest};

@@ -6,6 +6,8 @@ import {
   Heart,
   ListMusic,
   Maximize2,
+  MicOff,
+  MicVocal,
   Music2,
   Pause,
   Play,
@@ -21,7 +23,7 @@ import {
 } from "lucide-react";
 import { api, artwork } from "../native";
 import { useMuse } from "../store";
-import type { Track } from "../types";
+import type { Track, VocalSetting } from "../types";
 import { VisualEffectsTab, VisualizerButton } from "./visual-effects";
 import { loadPreferences, savePreferences } from "../visualizer/preferences";
 import type { VisualMode } from "../visualizer/types";
@@ -269,6 +271,29 @@ function VolumePopover() {
     {open && <div className="now-volume-panel" id={id} role="dialog" aria-label="Volume controls"><VolumeControl rememberedVolume={rememberedVolume}/></div>}
   </div>;
 }
+const vocalCycle: Record<VocalSetting, { label: string; next: VocalSetting }> = {
+  off: { label: "Off", next: "reduce" },
+  reduce: { label: "Reduce", next: "remove" },
+  remove: { label: "Remove", next: "off" },
+};
+/** Cycles live vocal reduction. The label shows the native player's confirmed setting. */
+function VocalsButton({ size }: { size: number }) {
+  const vocals = useMuse((s) => s.playback.vocals ?? "off");
+  const { label, next } = vocalCycle[vocals] ?? vocalCycle.off;
+  const name = `Vocals: ${label}`;
+  const on = vocals !== "off";
+  return (
+    <button
+      className={on ? "iconbtn active" : "iconbtn"}
+      aria-label={name}
+      title={name}
+      aria-pressed={on}
+      onClick={() => void useMuse.getState().control({ action: "vocals", mode: next })}
+    >
+      {on ? <MicVocal size={size} /> : <MicOff size={size} />}
+    </button>
+  );
+}
 function NowPlayingToolbar({visual,onVisualChange,mode,onModeChange}:{visual?:boolean;onVisualChange?:(value:boolean)=>void;mode?:VisualMode;onModeChange?:(mode:VisualMode)=>void}) {
   return <div className="now-toolbar" role="group" aria-label="Now Playing controls">
     <div className="now-toolbar-start">
@@ -277,6 +302,7 @@ function NowPlayingToolbar({visual,onVisualChange,mode,onModeChange}:{visual?:bo
     </div>
     <Transport expanded/>
     <div className="now-toolbar-end">
+      <VocalsButton size={22}/>
       <AudioOutputButton/>
       <button className="iconbtn" aria-label="Open playback queue" onClick={revealQueue}><ListMusic size={22}/></button>
     </div>
@@ -324,6 +350,7 @@ export function MiniPlayer() {
         <div className="player-side">
           <PlaybackTime />
           <VolumeControl />
+          <VocalsButton size={18} />
           <AudioOutputButton />
           <button
             className="iconbtn"

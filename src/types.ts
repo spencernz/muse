@@ -95,7 +95,10 @@ export interface Playback {
   index: number;
   error: string | null;
   mediaControls: boolean;
+  vocals: VocalSetting;
 }
+/** Live vocal reduction applied by the native player. */
+export type VocalSetting = "off" | "reduce" | "remove";
 export interface PlayerRequest {
   action: string;
   ids?: string[];
@@ -149,4 +152,5 @@ export const emptyPlayback: Playback = {
   index: 0,
   error: null,
   mediaControls: false,
+  vocals: "off",
 };

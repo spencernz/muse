@@ -979,7 +979,7 @@ it("explains local catalog removal, supports cancel and retries without losing t
 it("merges Now Playing controls and supports a dismissible volume popup without leaving playback",async()=>{
   const user=userEvent.setup();act(()=>useMuse.setState({page:"now"}));render(<App/>);
   const toolbar=screen.getByRole("group",{name:"Now Playing controls"});
-  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Visualizer","Visual effect: Swirling smoke","Shuffle","Previous track","Play","Next track","Repeat: off","AirPlay / audio output","Open playback queue"]);
+  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Visualizer","Visual effect: Swirling smoke","Shuffle","Previous track","Play","Next track","Repeat: off","Vocals: Off","AirPlay / audio output","Open playback queue"]);
   expect(screen.queryByRole("slider",{name:"Volume"})).not.toBeInTheDocument();
   const trigger=within(toolbar).getByRole("button",{name:"Adjust volume"});await user.click(trigger);
   expect(screen.getByRole("dialog",{name:"Volume controls"})).toBeVisible();expect(screen.getByRole("slider",{name:"Volume"})).toHaveFocus();
@@ -1118,4 +1118,31 @@ it("fades the Now Playing controls over the visualizer after 3 seconds idle and 
     fireEvent.pointerMove(document);
     expect(page).not.toHaveClass("now-page--idle");
   }finally{vi.useRealTimers();context.mockRestore();}
+});
+
+it("cycles vocal reduction from the player bar and Now Playing", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const footer = within(screen.getByRole("contentinfo", { name: "Music player" }));
+  const vocals = () => footer.getByRole("button", { name: /^Vocals: / });
+  expect(vocals()).toHaveAccessibleName("Vocals: Off");
+  expect(vocals()).toHaveAttribute("title", "Vocals: Off");
+  expect(vocals()).toHaveAttribute("aria-pressed", "false");
+  await user.click(vocals());
+  await waitFor(() => expect(api.player).toHaveBeenLastCalledWith({ action: "vocals", mode: "reduce" }));
+  // The label follows the engine's confirmed state, not the click.
+  act(() => useMuse.setState((s) => ({ playback: { ...s.playback, vocals: "reduce" } })));
+  expect(vocals()).toHaveAccessibleName("Vocals: Reduce");
+  expect(vocals()).toHaveAttribute("aria-pressed", "true");
+  expect(vocals()).toHaveClass("active");
+  await user.click(vocals());
+  await waitFor(() => expect(api.player).toHaveBeenLastCalledWith({ action: "vocals", mode: "remove" }));
+  act(() => useMuse.setState((s) => ({ playback: { ...s.playback, vocals: "remove" } })));
+  expect(vocals()).toHaveAccessibleName("Vocals: Remove");
+  await user.click(vocals());
+  await waitFor(() => expect(api.player).toHaveBeenLastCalledWith({ action: "vocals", mode: "off" }));
+
+  act(() => useMuse.setState((s) => ({ page: "now", playback: { ...s.playback, vocals: "remove" } })));
+  const toolbar = within(await screen.findByRole("group", { name: "Now Playing controls" }));
+  expect(toolbar.getByRole("button", { name: "Vocals: Remove" })).toHaveAttribute("aria-pressed", "true");
 });

@@ -135,6 +135,9 @@ pub struct Playback {
     pub index: usize,
     pub error: Option<String>,
     pub media_controls: bool,
+    /// Saved playback from before vocal reduction existed loads as Off.
+    #[serde(default)]
+    pub vocals: crate::vocals::VocalMode,
 }
 
 impl Default for Playback {
@@ -150,6 +153,7 @@ impl Default for Playback {
             index: 0,
             error: None,
             media_controls: false,
+            vocals: Default::default(),
         }
     }
 }
@@ -183,4 +187,27 @@ pub fn prune_playback(playback: &mut Playback, removed: &[String]) -> bool {
         }
     }
     current_removed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vocals::VocalMode;
+
+    #[test]
+    fn playback_without_vocals_loads_as_off() {
+        let mut saved = serde_json::to_value(Playback::default()).unwrap();
+        saved.as_object_mut().unwrap().remove("vocals");
+        let restored: Playback = serde_json::from_value(saved).unwrap();
+        assert_eq!(restored.vocals, VocalMode::Off);
+
+        let reduce = Playback {
+            vocals: VocalMode::Reduce,
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&reduce).unwrap();
+        assert_eq!(json["vocals"], "reduce");
+        let back: Playback = serde_json::from_value(json).unwrap();
+        assert_eq!(back.vocals, VocalMode::Reduce);
+    }
 }

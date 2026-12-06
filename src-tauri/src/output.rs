@@ -1,5 +1,6 @@
 //! Native output routing for the existing player. No network protocol or second decoder.
 use crate::db::Result;
+use crate::vocals::{VocalFilter, VocalMode};
 use rodio::{
     cpal::{
         self,
@@ -10,7 +11,7 @@ use rodio::{
 };
 use serde::Serialize;
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering},
     Arc, Mutex,
 };
 
@@ -156,6 +157,8 @@ pub struct OutputGraph {
     owner: Arc<AtomicU64>,
     next: u64,
     pub failed: Arc<AtomicBool>,
+    /// Current `VocalMode` as `u8`, read by the audio callback without locking.
+    pub vocals: Arc<AtomicU8>,
 }
 impl OutputGraph {
     #[cfg(test)]
@@ -171,6 +174,19 @@ impl OutputGraph {
             owner: Arc::new(AtomicU64::new(0)),
             next: 0,
             failed: Arc::new(AtomicBool::new(false)),
+            vocals: Arc::new(AtomicU8::new(VocalMode::Off.to_u8())),
+        }
+    }
+    fn reader(&self, generation: u64) -> OutputReader {
+        OutputReader {
+            tap: crate::analysis::TapWriter::new(self.tap.clone()),
+            source: self.source.clone(),
+            owner: self.owner.clone(),
+            generation,
+            frame: [0.; 2],
+            index: 0,
+            vocals: self.vocals.clone(),
+            filter: VocalFilter::new(48000.),
         }
     }
     pub fn switch(&mut self, outputs: &Outputs, id: &str) -> Result<OutputStream> {
@@ -195,14 +211,7 @@ impl OutputGraph {
             })?;
         stream.log_on_drop(false);
         let generation = self.next.wrapping_add(1);
-        stream.mixer().add(OutputReader {
-            tap: crate::analysis::TapWriter::new(self.tap.clone()),
-            source: self.source.clone(),
-            owner: self.owner.clone(),
-            generation,
-            frame: [0.; 2],
-            index: 0,
-        });
+        stream.mixer().add(self.reader(generation));
         // Registry refresh/selection may race: revalidate before committing the switch.
         let mut registry = outputs.0.lock().map_err(|_| "Audio outputs unavailable.")?;
         if let Some(entry) = &choice {
@@ -241,6 +250,8 @@ struct OutputReader {
     generation: u64,
     frame: [f32; 2],
     index: usize,
+    vocals: Arc<AtomicU8>,
+    filter: VocalFilter,
 }
 impl Iterator for OutputReader {
     type Item = f32;
@@ -251,6 +262,9 @@ impl Iterator for OutputReader {
         if self.index == 0 {
             self.frame = if let Ok(mut source) = self.source.try_lock() {
                 let frame = [source.next().unwrap_or(0.), source.next().unwrap_or(0.)];
+                // Filter before the tap so the visualizer shows what is heard.
+                let mode = VocalMode::from_u8(self.vocals.load(Ordering::Relaxed));
+                let frame = self.filter.process(frame, mode);
                 self.tap.push(frame);
                 frame
             } else {
@@ -350,14 +364,36 @@ mod tests {
         );
     }
     fn reader(graph: &OutputGraph, generation: u64) -> OutputReader {
-        OutputReader {
-            tap: crate::analysis::TapWriter::new(graph.tap.clone()),
-            source: graph.source.clone(),
-            owner: graph.owner.clone(),
-            generation,
-            frame: [0.; 2],
-            index: 0,
+        graph.reader(generation)
+    }
+    fn centre_tone_rms(mode: crate::vocals::VocalMode) -> f32 {
+        let graph = OutputGraph::new();
+        let samples: Vec<f32> = (0..48000)
+            .flat_map(|i| {
+                let sample = (i as f32 * std::f32::consts::TAU * 1000. / 48000.).sin() * 0.5;
+                [sample, sample]
+            })
+            .collect();
+        graph.mixer.add(SamplesBuffer::new(2, 48000, samples));
+        graph.owner.store(1, Ordering::Release);
+        graph.vocals.store(mode.to_u8(), Ordering::Relaxed);
+        // A reader made after the setting changed, as on an output switch, must use it.
+        let mut stream = reader(&graph, 1);
+        let mut sum = 0.;
+        for i in 0..96000 {
+            let sample = stream.next().unwrap();
+            if i >= 48000 {
+                sum += sample * sample;
+            }
         }
+        (sum / 48000.).sqrt()
+    }
+    #[test]
+    fn reader_applies_shared_vocal_mode() {
+        let off = centre_tone_rms(crate::vocals::VocalMode::Off);
+        let remove = centre_tone_rms(crate::vocals::VocalMode::Remove);
+        assert!(off > 0.3, "{off}");
+        assert!(20. * (remove / off).log10() <= -20., "{off} {remove}");
     }
     #[test]
     fn analysis_tap_preserves_actual_output_and_does_not_read_inactive_route() {
