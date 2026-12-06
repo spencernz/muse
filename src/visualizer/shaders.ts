@@ -231,3 +231,145 @@ void main(){
   col += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
+
+/** Minimal flat top-down 4x4 tactile MIDI pad grid shader; strictly ascending smoothstep edges and no pow() for Metal/ANGLE safety. */
+export const padsShader = `precision highp float; varying vec2 vUv;
+uniform vec2 uRes;
+uniform float uTime, uMotion;
+uniform vec3 uColA, uColB, uColC, uColD;
+uniform vec4 uGlow[4];
+uniform vec4 uPress[4];
+uniform vec4 uFlash[4];
+
+float padHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+
+float pick4(vec4 v, int c){
+  if (c == 0) return v.x;
+  if (c == 1) return v.y;
+  if (c == 2) return v.z;
+  return v.w;
+}
+
+float readGrid(vec4 rows[4], int r, int c){
+  if (r == 0) return pick4(rows[0], c);
+  if (r == 1) return pick4(rows[1], c);
+  if (r == 2) return pick4(rows[2], c);
+  return pick4(rows[3], c);
+}
+
+vec3 padTint(int r, int c){
+  vec3 base = r == 0 ? uColA : (r == 1 ? uColB : (r == 2 ? uColC : uColD));
+  float cf = float(c) / 3.0;
+  return mix(base, uColD, cf * 0.10);
+}
+
+float sdRoundBox(vec2 p, vec2 b, float r){
+  vec2 q = abs(p) - b + vec2(r);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+vec2 roundBoxNormal(vec2 p, vec2 b, float r){
+  vec2 q = abs(p) - b + vec2(r);
+  vec2 outside = max(q, 0.0);
+  float len = length(outside);
+  if (len > 0.0001) return sign(p) * (outside / len);
+  return q.x > q.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
+}
+
+void main(){
+  float side = max(1.0, min(uRes.x, uRes.y));
+  vec2 halfGrid = vec2(side * 0.41);
+  vec2 p = (gl_FragCoord.xy - uRes * 0.5) / halfGrid;
+  vec2 g = (p * 0.5 + 0.5) * 4.0;
+  float px = 4.0 / max(1.0, side * 0.82);
+
+  // Dark studio backdrop matching MiMu's dark stage.
+  vec3 col = vec3(0.031, 0.043, 0.067);
+  float radial = length((vUv - 0.5) * vec2(uRes.x / side, uRes.y / side));
+  col *= 1.0 - smoothstep(0.25, 1.25, radial) * 0.22;
+
+  // Seamless LED halo bleed from all 16 pads across recessed gaps and studio margin.
+  vec3 halo = vec3(0.0);
+  for (int nr = 0; nr < 4; nr++) {
+    for (int nc = 0; nc < 4; nc++) {
+      vec2 cellCenter = vec2(float(nc) + 0.5, float(nr) + 0.5);
+      float dist = max(0.0, sdRoundBox(g - cellCenter, vec2(0.40), 0.07));
+      float nGlow = readGrid(uGlow, nr, nc);
+      float nFlash = readGrid(uFlash, nr, nc);
+      vec3 nCol = padTint(nr, nc);
+      float tight = exp(-dist * 5.4);
+      float wide = exp(-dist * 2.1);
+      float energy = 0.025 + nGlow * 0.82 + nFlash * 0.62;
+      halo += nCol * energy * (tight * 0.38 + wide * 0.13);
+    }
+  }
+  col += halo * 0.46;
+
+  // Render individual tactile pads inside the 4x4 grid.
+  if (g.x >= 0.0 && g.x < 4.0 && g.y >= 0.0 && g.y < 4.0) {
+    int colIdx = int(floor(g.x));
+    int rowIdx = int(floor(g.y));
+    vec2 f = fract(g) - 0.5;
+    float glow = readGrid(uGlow, rowIdx, colIdx);
+    float press = readGrid(uPress, rowIdx, colIdx) * (0.35 + 0.65 * uMotion);
+    float flash = readGrid(uFlash, rowIdx, colIdx) * uMotion;
+    vec3 tint = padTint(rowIdx, colIdx);
+
+    // Recessed dark well cavity around each pad.
+    float dWell = sdRoundBox(f, vec2(0.438), 0.084);
+    float wellMask = 1.0 - smoothstep(-px, px, dWell);
+    float wellRim = (1.0 - smoothstep(0.0, 0.022, abs(dWell))) * (1.0 - smoothstep(-0.01, 0.02, dWell));
+    vec3 wellCol = vec3(0.012, 0.016, 0.024) + halo * 0.34 + tint * (0.04 + glow * 0.26) * smoothstep(-0.05, 0.0, dWell);
+    col = mix(col, wellCol, wellMask);
+    col += mix(vec3(0.11, 0.13, 0.18), tint, 0.35) * wellRim * (0.14 + glow * 0.22);
+
+    // Tactile silicone pad: subtle scale-down & shadow shift on press.
+    float scale = 1.0 - press * 0.042;
+    vec2 fPad = (f + vec2(0.0, press * 0.015)) / scale;
+    float dPad = sdRoundBox(fPad, vec2(0.398), 0.068);
+    float padMask = 1.0 - smoothstep(-px, px, dPad);
+
+    // Soft contact shadow tucked inside the recessed gap under the pad lip.
+    float gapShadow = (1.0 - smoothstep(-0.006, 0.05, dPad)) * (1.0 - padMask);
+    col *= 1.0 - gapShadow * (0.56 + press * 0.30);
+
+    if (padMask > 0.001) {
+      vec2 n2 = roundBoxNormal(fPad, vec2(0.398), 0.068);
+      float bevelZone = smoothstep(-0.082, -0.004, dPad);
+      vec3 N = normalize(vec3(n2 * bevelZone * 0.74, 1.0));
+      vec3 L = normalize(vec3(-0.20, 0.44, 0.88));
+      vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+      float diff = clamp(dot(N, L), 0.0, 1.0);
+      float nh = clamp(dot(N, H), 0.0, 1.0);
+      float s2 = nh * nh; float s4 = s2 * s2; float s8 = s4 * s4; float s16 = s8 * s8;
+      float spec = s16 * (0.14 - press * 0.08) * bevelZone;
+
+      // Matte charcoal-graphite silicone body with subtle micro-grain.
+      float grain = (padHash(floor(gl_FragCoord.xy)) - 0.5) * 0.012;
+      float pressShade = 1.0 - press * 0.28;
+      vec3 silicone = vec3(0.064, 0.076, 0.104) * (0.72 + 0.36 * diff) * pressShade + vec3(grain);
+
+      // Translucent perimeter light-pipe + subsurface center LED diffuser.
+      float edgePipe = smoothstep(-0.115, -0.014, dPad) * (1.0 - smoothstep(-0.018, 0.008, dPad));
+      float centerDome = exp(-dot(fPad, fPad) * 3.6);
+      float tightCore = exp(-dot(fPad, fPad) * 6.4);
+      float innerFrame = smoothstep(-0.065, -0.032, dPad) * (1.0 - smoothstep(-0.028, -0.012, dPad));
+
+      vec3 ledSubsurface = tint * (0.036 + glow * (0.44 + 0.56 * centerDome));
+      vec3 ledRim = tint * (0.13 + glow * 1.12 + flash * 0.52) * edgePipe;
+      vec3 highlight = mix(uColD, vec3(1.0), 0.35);
+      vec3 hotCore = mix(tint, highlight, 0.58) * (flash * (0.34 + 0.68 * tightCore) + glow * glow * 0.26 * tightCore);
+      vec3 neighborBounce = halo * (0.18 + 0.30 * bevelZone);
+
+      vec3 padCol = silicone + ledSubsurface + ledRim + hotCore + neighborBounce + vec3(spec);
+      padCol += mix(vec3(0.18, 0.22, 0.30), tint, 0.55) * innerFrame * (0.09 + glow * 0.36);
+
+      col = mix(col, padCol, padMask);
+    }
+  }
+
+  // Gentle shoulder rolloff preserving vivid LED saturation and deep dark graphite.
+  col = col / (vec3(1.0) + col * 0.36);
+  col += (padHash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;

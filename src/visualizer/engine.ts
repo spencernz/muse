@@ -4,6 +4,7 @@ import { useMuse } from "../store";
 import { renderSize } from "./render-quality";
 import { AtmosphereRenderer } from "./renderer";
 import { coverCanvas, PaintingRenderer } from "./painting";
+import { PadControllerState } from "./pads";
 import { artwork } from "../native";
 import { PowderThrows, VisualSignals } from "./signals";
 import { modes, type Palette, type VisualPreferences } from "./types";
@@ -30,6 +31,7 @@ export class VisualizerEngine {
  private renderer: AtmosphereRenderer | undefined; private frame = 0; private last = 0; private time = 0; private quality = 1; private slow = 0; private fast = 0;
  private signals = new VisualSignals(SMOOTHING); private fft = new Uint8Array(64); private seed: number; private observer: ResizeObserver; private destroyed = false; private fallbackCanvas: HTMLCanvasElement | undefined; private interval = 1 / 60; private powder = new PowderThrows(); private noThrows = new Float32Array(24).fill(-1);
  private painting: PaintingRenderer | undefined; private paintUnavailable = false; private painted: string | null | undefined = null; private coverToken = 0;
+ private pads = new PadControllerState();
  private palette: Palette; private colours: [number, number, number][]; private target: [number, number, number][]; private track: string | undefined; private stopTrack: () => void;
  constructor(private canvas: HTMLCanvasElement, private preferences: VisualPreferences, private reduced: boolean, private onFallback: () => void) {
   // Each song gets a fresh random colour mix; the visual blends into it.
@@ -45,7 +47,7 @@ export class VisualizerEngine {
  update(preferences: VisualPreferences, reduced: boolean) {
   const changed = preferences.mode !== this.preferences.mode;
   this.preferences = preferences; this.reduced = reduced;
-  if (changed) this.renderer?.clear();
+  if (changed) { this.renderer?.clear(); this.pads.reset(); }
   if (!this.renderer) this.paintFallback(); else this.syncPainting();
  }
  /** Oil painting draws the cover with its own WebGL2 canvas over the fog one; without WebGL2 it falls back to the smoke. */
@@ -123,15 +125,22 @@ export class VisualizerEngine {
    catch { this.dropPainting(); }
    return;
   }
-  try {
-   this.renderer.draw({
-    mode: (mode === "paint" ? 0 : modes.indexOf(mode)) as 0 | 1 | 2 | 3, time: t, dt,
-    bursts: mode === "powder" ? this.powder.step(t, this.signals.kick, live) : this.noThrows,
-    bass: Math.max(this.signals.bass, idleBass) * gain, mid: Math.max(this.signals.mid, idleMid) * gain, high: Math.max(this.signals.high, idleHigh) * gain, kick: this.signals.kick * gain,
-    phase: this.signals.flowPhase, seed: this.seed, gain, decay: fogDecay(mode, dt), force: FORCE, flow: FLOW, softness: SOFTNESS,
-    center: [0.5 + 0.22 * Math.sin(t * 0.37), 0.5 + 0.14 * Math.cos(t * 0.29)], colours: this.colours, fft: this.fft,
-   });
-  } catch { this.fail(); return; }
+  if (mode === "pads") {
+   this.pads.step(dt, s, 1, this.reduced);
+   try {
+    this.renderer.drawPads({ time: t, motion: this.reduced ? 0 : 1, colours: this.colours, glow: this.pads.glow, press: this.pads.press, flash: this.pads.flash });
+   } catch { this.fail(); return; }
+  } else {
+   try {
+    this.renderer.draw({
+     mode: (mode === "paint" ? 0 : modes.indexOf(mode)) as 0 | 1 | 2 | 3, time: t, dt,
+     bursts: mode === "powder" ? this.powder.step(t, this.signals.kick, live) : this.noThrows,
+     bass: Math.max(this.signals.bass, idleBass) * gain, mid: Math.max(this.signals.mid, idleMid) * gain, high: Math.max(this.signals.high, idleHigh) * gain, kick: this.signals.kick * gain,
+     phase: this.signals.flowPhase, seed: this.seed, gain, decay: fogDecay(mode, dt), force: FORCE, flow: FLOW, softness: SOFTNESS,
+     center: [0.5 + 0.22 * Math.sin(t * 0.37), 0.5 + 0.14 * Math.cos(t * 0.29)], colours: this.colours, fft: this.fft,
+    });
+   } catch { this.fail(); return; }
+  }
   // Drop resolution after sustained slow frames; restore it after a long smooth stretch.
   if (calm) return;
   if (dt > this.interval * 1.5) { this.fast = 0; if (++this.slow > 90 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality * 0.8); this.slow = 0; this.resize(); } }

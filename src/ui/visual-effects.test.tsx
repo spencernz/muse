@@ -33,7 +33,7 @@ it('toggles the visual from the waveform and picks effects from the chevron menu
  const picker=screen.getByRole('button',{name:'Visual effect: Swirling smoke'});expect(picker).toHaveAttribute('aria-haspopup','menu');expect(picker).toHaveAttribute('aria-expanded','false');
  await user.click(picker);
  const menu=screen.getByRole('menu',{name:'Visual effect'});
- expect(within(menu).getAllByRole('menuitemradio').map(item=>item.textContent)).toEqual(['Swirling smoke','Rising mist','Kaleido prism','Colour powder','Oil painting']);
+ expect(within(menu).getAllByRole('menuitemradio').map(item=>item.textContent)).toEqual(['Swirling smoke','Rising mist','Kaleido prism','Colour powder','Oil painting','MIDI pads']);
  expect(within(menu).getByRole('menuitemradio',{name:'Swirling smoke'})).toHaveAttribute('aria-checked','true');expect(within(menu).getByRole('menuitemradio',{name:'Swirling smoke'})).toHaveFocus();
  await user.keyboard('{ArrowDown}{ArrowDown}');expect(within(menu).getByRole('menuitemradio',{name:'Kaleido prism'})).toHaveFocus();
  active.mockClear();await user.keyboard('{Enter}');
@@ -83,4 +83,13 @@ it('ignores F and H while another dialog is open',async()=>{
  const hide=vi.fn();const user=userEvent.setup();render(<><dialog open aria-label="Add to playlist"><button>Mix</button></dialog><VisualEffectsTab onToggleHidden={hide}/></>);
  screen.getByRole('button',{name:'Mix'}).focus();await user.keyboard('f');await user.keyboard('h');
  expect(screen.queryByRole('dialog',{name:'Fullscreen visual effects'})).not.toBeInTheDocument();expect(hide).not.toHaveBeenCalled();expect(api.enterFullscreen).not.toHaveBeenCalled();
+});
+it('switches to MIDI pads from the menu and renders its stage label in place',async()=>{
+ const user=userEvent.setup(),active=vi.fn(),mode=vi.fn();
+ render(<VisualizerButton active={false} mode="smoke" onActiveChange={active} onModeChange={mode}/>);
+ await user.click(screen.getByRole('button',{name:'Visual effect: Swirling smoke'}));
+ await user.click(screen.getByRole('menuitemradio',{name:'MIDI pads'}));
+ expect(mode).toHaveBeenLastCalledWith('pads');expect(active).toHaveBeenCalledWith(true);
+ render(<VisualEffectsTab mode="pads"/>);
+ expect(screen.getByRole('img',{name:'MIDI pads music visualization'})).toBeInTheDocument();
 });

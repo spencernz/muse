@@ -1,5 +1,11 @@
-import { advectShader, displayShader, vertexShader } from "./shaders";
+import { advectShader, displayShader, padsShader, vertexShader } from "./shaders";
 import { simulationSize } from "./render-quality";
+
+export interface PadsFrame {
+ time: number; motion: number;
+ colours: readonly (readonly [number, number, number])[];
+ glow: Float32Array; press: Float32Array; flash: Float32Array;
+}
 
 export interface RenderFrame {
  mode: 0 | 1 | 2 | 3; time: number; dt: number; bass: number; mid: number; high: number; kick: number; phase: number;
@@ -12,7 +18,7 @@ interface Program { program: WebGLProgram; uniforms: Record<string, WebGLUniform
 
 /** Two-pass atmospheric renderer: fog advection into ping-pong framebuffers, then a display pass to the canvas. */
 export class AtmosphereRenderer {
- private gl: WebGLRenderingContext; private advect: Program; private display: Program; private buffer: WebGLBuffer; private fftTexture: WebGLTexture;
+ private gl: WebGLRenderingContext; private advect: Program; private display: Program; private pads: Program | null = null; private buffer: WebGLBuffer; private fftTexture: WebGLTexture;
  private textures: WebGLTexture[] = []; private framebuffers: WebGLFramebuffer[] = []; private read = 0; private simWidth = 1; private simHeight = 1; private needsInit = true;
  constructor(private canvas: HTMLCanvasElement) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, premultipliedAlpha: false, powerPreference: "low-power", preserveDrawingBuffer: false });
@@ -94,6 +100,20 @@ export class AtmosphereRenderer {
   (["uColA", "uColB", "uColC", "uColD"] as const).forEach((name, i) => gl.uniform3f(u[name] ?? null, ...f.colours[i]));
   gl.drawArrays(gl.TRIANGLES, 0, 6);
  }
+ drawPads(f: PadsFrame) {
+  const gl = this.gl; if (gl.isContextLost()) throw new Error("Graphics context lost");
+  this.pads ??= this.link(padsShader);
+  const { program, uniforms: u } = this.pads; gl.useProgram(program);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  gl.uniform2f(u.uRes ?? null, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  gl.uniform1f(u.uTime ?? null, f.time);
+  gl.uniform1f(u.uMotion ?? null, f.motion);
+  (["uColA", "uColB", "uColC", "uColD"] as const).forEach((name, i) => gl.uniform3f(u[name] ?? null, ...f.colours[i]));
+  gl.uniform4fv(u["uGlow[0]"] ?? u.uGlow ?? null, f.glow);
+  gl.uniform4fv(u["uPress[0]"] ?? u.uPress ?? null, f.press);
+  gl.uniform4fv(u["uFlash[0]"] ?? u.uFlash ?? null, f.flash);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+ }
  private releaseTargets() {
   for (const texture of this.textures) this.gl.deleteTexture(texture);
   for (const framebuffer of this.framebuffers) this.gl.deleteFramebuffer(framebuffer);
@@ -102,5 +122,6 @@ export class AtmosphereRenderer {
  dispose() {
   this.releaseTargets(); const gl = this.gl;
   gl.deleteTexture(this.fftTexture); gl.deleteBuffer(this.buffer); gl.deleteProgram(this.advect.program); gl.deleteProgram(this.display.program);
+  if (this.pads) gl.deleteProgram(this.pads.program);
  }
 }

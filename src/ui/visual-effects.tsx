@@ -8,7 +8,7 @@ import { VisualizerEngine } from '../visualizer/engine';
 import { loadPreferences } from '../visualizer/preferences';
 import { modes, type AnalysisStatus, type VisualMode, type VisualPreferences } from '../visualizer/types';
 
-const modeNames = { smoke: 'Swirling smoke', mist: 'Rising mist', prism: 'Kaleido prism', powder: 'Colour powder', paint: 'Oil painting' } as const;
+const modeNames = { smoke: 'Swirling smoke', mist: 'Rising mist', prism: 'Kaleido prism', powder: 'Colour powder', paint: 'Oil painting', pads: 'MIDI pads' } as const;
 const statusNames: Record<AnalysisStatus, string | null> = { starting: null, live: null, paused: 'Paused', stale: 'Audio signal interrupted · playback is unaffected', unavailable: 'Ambient preview · audio analysis is unavailable' };
 /** The effect picker: a chevron button named for the current effect, opening a menu of all five above it. */
 function EffectMenu({ mode, onChange }: { mode: VisualMode; onChange: (mode: VisualMode) => void }) {
