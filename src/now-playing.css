@@ -285,6 +285,27 @@
 .now-page .queue-scroll {
   scrollbar-color: var(--now-surface) transparent;
 }
+/* The queue is at least a window tall, so opening it puts it at the top of the window, and its list fills the rest. */
+.now-queue {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.now-queue .queue-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin-top: 0;
+}
+.now-queue .queue-scroll {
+  flex: 1;
+  height: auto;
+  min-height: 240px;
+}
+/* On macOS the header clears the window buttons over the top-left corner. */
+.app--mac .now-queue {
+  padding-top: 52px;
+}
 .now-page dialog {
   background: var(--now-background);
   border-color: var(--now-muted);
@@ -552,6 +573,7 @@
 .now-page--hidden .now-lyrics { opacity: 0; pointer-events: none; }
 .now-page--idle .now-information:has(:focus-visible),
 .now-page--idle .now-playback:has(:focus-visible),
+.now-page--idle .now-playback:has(.visual-effect-menu),
 .now-page--idle .now-fade:has(:focus-visible),
 .now-page--idle .now-fade:focus-visible,
 .app--now:has(.now-page--idle) .window-actions:has(:focus-visible) { opacity: 1; pointer-events: auto; }
@@ -560,17 +582,21 @@
   .now-page--visual .now-main { justify-content: flex-start; padding-top: 16px; }
   .app--mac .now-page--visual .now-main { padding-top: 44px; }
   .now-page--visual .now-left { max-width: none; }
-  .now-page--visual .now-information { padding-bottom: 64px; }
+  /* A margin, not padding: the gap holds the visual dock, and padding would catch its clicks. */
+  .now-page--visual .now-information { margin-bottom: 64px; }
   .now-page--visual .visual-dock { top: 96px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 40px); width: max-content; justify-content: center; }
   .app--mac .now-page--visual .visual-dock { top: 124px; }
   .now-page--visual.now-page--lyrics .now-lyrics { width: calc(100% - 40px); top: 56%; height: min(42vh, 360px); }
-  .now-page--visual .now-playback { margin-top: auto; }
+  /* Over the visual the bar has no fill of its own: the queue's fade (200px above it) already darkens behind the controls, so there is no hard edge. */
+  .now-page--visual .now-playback { margin-top: auto; background: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .now-page--visual .now-information, .now-page--visual .now-playback, .now-page--visual .now-fade, .now-page--visual .now-lyrics { transition: none; }
 }
 /* The queue scrolls over the visual on a dark translucent layer, so its rows stay readable. */
-.now-page--visual .now-queue { position: relative; z-index: 1; background: linear-gradient(to bottom, #03040a00, #03040ab3 64px, #03040acc); border-top: 0; }
+.now-page--visual .now-queue { position: relative; z-index: 1; background: linear-gradient(to bottom, #03040a99, #03040ae0 96px, #03040ae6); border-top: 0; }
+/* The dark layer fades in above the queue instead of starting at a hard edge. */
+.now-page--visual .now-queue::after { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 200px; pointer-events: none; background: linear-gradient(to bottom, #03040a00, #03040a1f 40%, #03040a66 75%, #03040a99); }
 .now-page--visual .now-queue .queue-row:hover { background: #ffffff14; }
 .now-page--visual .now-queue::before { display: none; }
 /* Favourite and Add to playlist sit right after the song details instead of drifting to the column edge. */
@@ -587,4 +613,18 @@
 .now-page--visual .now-lyrics { pointer-events: auto; }
 .now-page--idle .now-information,
 .now-page--idle .now-playback { pointer-events: none; }
+/* Over the visual only the lyric lines take clicks, so the lyrics box never blocks the dock or its menu. */
+.now-page--visual .now-lyrics, .now-page--visual .now-lyrics .lyrics-scroll { pointer-events: none; }
+.now-page--visual .now-lyrics button { pointer-events: auto; }
+/* While the effect menu is open, clicks elsewhere on the page only close it; the picker and its menu still take clicks. */
+.now-page:has(.visual-effect-menu) .now-main, .now-page:has(.visual-effect-menu) .now-main * { pointer-events: none; }
+.now-page:has(.visual-effect-menu) .visual-effect-picker, .now-page:has(.visual-effect-menu) .visual-effect-picker * { pointer-events: auto; }
 .now-page--hidden .now-lyrics { pointer-events: none; }
+/* With the queue at the top of the window, the close button would sit on Clear queue, so it steps aside. */
+.app--now:has(.now-page--queue) .window-actions { opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
+@media (prefers-reduced-motion: reduce) { .app--now:has(.now-page--queue) .window-actions { transition: none; } }
+/* Once the page scrolls, the visual's dock steps aside so it does not float over the queue; keyboard focus still brings it back. */
+.now-page--visual .visual-dock { transition: opacity 200ms ease; }
+.now-page--scrolled .visual-dock { opacity: 0; pointer-events: none; }
+.now-page--scrolled .visual-dock:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .now-page--visual .visual-dock { transition: none; } }

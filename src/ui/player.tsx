@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
-  AudioLines,
   ArrowUp,
   Heart,
   ListMusic,
@@ -23,8 +22,9 @@ import {
 import { api, artwork } from "../native";
 import { useMuse } from "../store";
 import type { Track } from "../types";
-import { VisualEffectsTab } from "./visual-effects";
+import { VisualEffectsTab, VisualizerButton } from "./visual-effects";
 import { loadPreferences, savePreferences } from "../visualizer/preferences";
+import type { VisualMode } from "../visualizer/types";
 import { LyricsPanel } from "./lyrics";
 import { Cover, Empty, Heading } from "./shared";
 import { duration } from "../format";
@@ -48,6 +48,32 @@ function revealQueue() {
       : "smooth",
   });
   queue.focus({ preventScroll: true });
+}
+
+/** Scroll state of Now Playing: whether the page has scrolled at all, and whether the queue has reached the window's top corner, where the close button sits. */
+function usePageScroll(layout: unknown) {
+  const [atTop, setAtTop] = useState(false), [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const queue = document.getElementById("playback-queue");
+    const content = queue?.closest<HTMLElement>("#main-content");
+    if (!queue || !content) return;
+    const check = () => {
+      setAtTop(
+        queue.getBoundingClientRect().top -
+          content.getBoundingClientRect().top <
+          120,
+      );
+      setScrolled(content.scrollTop > 24);
+    };
+    check();
+    content.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      content.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [layout]);
+  return { atTop, scrolled };
 }
 
 /** Decorative ring around Now Playing's play button that fills as the track plays. */
@@ -243,11 +269,11 @@ function VolumePopover() {
     {open && <div className="now-volume-panel" id={id} role="dialog" aria-label="Volume controls"><VolumeControl rememberedVolume={rememberedVolume}/></div>}
   </div>;
 }
-function NowPlayingToolbar({visual,onVisualChange}:{visual?:boolean;onVisualChange?:(value:boolean)=>void}) {
+function NowPlayingToolbar({visual,onVisualChange,mode,onModeChange}:{visual?:boolean;onVisualChange?:(value:boolean)=>void;mode?:VisualMode;onModeChange?:(mode:VisualMode)=>void}) {
   return <div className="now-toolbar" role="group" aria-label="Now Playing controls">
     <div className="now-toolbar-start">
       <VolumePopover/>
-      {onVisualChange&&<button className={`iconbtn ${visual?"active":""}`} aria-label="Visualizer" title={visual?"Hide visualizer":"Show visualizer"} aria-pressed={!!visual} onClick={()=>onVisualChange(!visual)}><AudioLines size={22}/></button>}
+      {onVisualChange&&mode&&onModeChange&&<VisualizerButton active={!!visual} mode={mode} onActiveChange={onVisualChange} onModeChange={onModeChange}/>}
     </div>
     <Transport expanded/>
     <div className="now-toolbar-end">
@@ -473,11 +499,16 @@ function useIdle(active: boolean) {
 export function NowPlayingScreen() {
   const [visual, setVisual] = useState(false);
   const [visualLyrics, setVisualLyrics] = useState(() => loadPreferences().lyrics);
+  const [visualMode, setVisualMode] = useState(() => loadPreferences().mode);
   const [uiHidden, setUiHidden] = useState(false);
   const idle = useIdle(visual);
   function changeVisualLyrics(value: boolean) {
     setVisualLyrics(value);
     savePreferences({ ...loadPreferences(), lyrics: value });
+  }
+  function changeVisualMode(value: VisualMode) {
+    setVisualMode(value);
+    savePreferences({ ...loadPreferences(), mode: value });
   }
   const track = useMuse((s) => s.playback.current),
     context = useMuse((s) => s.context),
@@ -502,6 +533,7 @@ export function NowPlayingScreen() {
     if (context !== "queue") return;
     revealQueue();
   }, [context]);
+  const { atTop: queueAtTop, scrolled } = usePageScroll(!!track);
   const trackId = track?.id;
   useEffect(() => {
     let active = true;
@@ -519,7 +551,7 @@ export function NowPlayingScreen() {
   }, [trackId, revision]);
   if (!track)
     return (
-      <article className="now-page now-empty">
+      <article className={`now-page now-empty ${queueAtTop ? "now-page--queue" : ""}`}>
         <div className="now-empty-content">
           <Heading overline="NOW PLAYING" title="Make yourself at home." />
           <Empty title="Choose something from your library to listen.">
@@ -566,6 +598,8 @@ export function NowPlayingScreen() {
         visual && visualLyrics && "now-page--lyrics",
         visual && (idle || uiHidden) && "now-page--idle",
         visual && uiHidden && "now-page--hidden",
+        queueAtTop && "now-page--queue",
+        visual && scrolled && "now-page--scrolled",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -573,6 +607,7 @@ export function NowPlayingScreen() {
     >
       {visual && (
         <VisualEffectsTab
+          mode={visualMode}
           lyrics={visualLyrics}
           onLyricsChange={changeVisualLyrics}
           onToggleHidden={() => setUiHidden((value) => !value)}
@@ -670,6 +705,8 @@ export function NowPlayingScreen() {
           <SeekBar key={track.id} showTime />
           <NowPlayingToolbar
               visual={visual}
+              mode={visualMode}
+              onModeChange={changeVisualMode}
               onVisualChange={(value) => {
                 setVisual(value);
                 setUiHidden(false);

@@ -9,11 +9,29 @@ dialog.visual-effects{position:sticky;top:0;z-index:auto;display:block;width:100
 .visual-display-error{position:absolute;z-index:4;left:20px;top:56px;max-width:calc(100% - 40px);background:#151515dd;padding:8px 12px;border-radius:var(--muse-radius-sm);color:#fff;font-size:14px}
 
 .visual-dock{position:absolute;z-index:3;top:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:5px;max-width:calc(100% - 200px);border-radius:var(--muse-radius-pill);background:#12131acc;border:1px solid #ffffff1f}
-.visual-dock-divider{width:1px;height:20px;background:#ffffff1f;margin-inline:4px;flex:none}
-.visual-modes{display:flex;gap:2px}
-.visual-modes button,.visual-lyrics{font-size:13px;min-height:34px;padding:0 14px;white-space:nowrap;border:1px solid transparent;border-radius:var(--muse-radius-pill);background:transparent;color:#f8f7fab3;transition:color 160ms,background-color 160ms,border-color 160ms}
-.visual-modes button:hover,.visual-lyrics:hover{background:#ffffff12;color:#f8f7fa}
-.visual-modes button[aria-pressed=true],.visual-lyrics[aria-pressed=true]{color:#f8f7fa;border-color:#f8f7fa66;background:#f8f7fa1f}
+.visual-lyrics{font-size:13px;min-height:34px;padding:0 14px;white-space:nowrap;border:1px solid transparent;border-radius:var(--muse-radius-pill);background:transparent;color:#f8f7fab3;transition:color 160ms,background-color 160ms,border-color 160ms}
+.visual-lyrics:hover{background:#ffffff12;color:#f8f7fa}
+.visual-lyrics[aria-pressed=true]{color:#f8f7fa;border-color:#f8f7fa66;background:#f8f7fa1f}
+/* The toolbar's split button: the waveform toggles the visual, the narrow chevron opens the effect menu above both halves. */
+.visualizer-split{position:relative;display:flex;align-items:center}
+.now-toolbar .visualizer-split .visual-effect-button{width:22px;padding:0;margin-left:-6px}
+.now-toolbar .visualizer-split .visual-effect-button svg{width:16px;height:16px}
+.visual-effect-menu{position:absolute;z-index:30;bottom:calc(100% + 12px);left:0;min-width:190px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:var(--muse-radius-lg);background:#12131af2;border:1px solid #ffffff1f;box-shadow:0 18px 40px -12px #000c}
+.visual-effect-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;padding:0 12px;border:0;border-radius:var(--muse-radius-sm);background:transparent;color:#f8f7fab3;font-size:13px;text-align:left;white-space:nowrap}
+.visual-effect-menu button:hover,.visual-effect-menu button:focus-visible{background:#ffffff14;color:#f8f7fa}
+.visual-effect-menu button[aria-checked=true]{color:#f8f7fa;font-weight:600}
+.visual-effect-menu button:focus-visible{outline:2px solid var(--now-accent);outline-offset:-2px}
+/* Lyrics on: a light dark layer over the visual so the lines read clearly. */
+.visual-effects--lyrics:not(.visual-effects--fullscreen) .visual-stage::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:#03040a66}
+.visual-stage::after{z-index:1}
+/* Light appearance: the dock and its menu are light surfaces; the visual itself stays as painted. */
+:root[data-theme="light"] .visual-dock,:root[data-theme="light"] .visual-effect-menu{background:#f7f7f8eb;border-color:#00000014}
+:root[data-theme="light"] .visual-effect-menu{box-shadow:0 18px 40px -14px #0006}
+:root[data-theme="light"] .visual-effect-menu button[aria-checked=true],:root[data-theme="light"] .visual-dock .iconbtn{color:#161616}
+:root[data-theme="light"] .visual-lyrics,:root[data-theme="light"] .visual-effect-menu button{color:#161616b3}
+:root[data-theme="light"] .visual-lyrics:hover,:root[data-theme="light"] .visual-effect-menu button:hover,:root[data-theme="light"] .visual-effect-menu button:focus-visible,:root[data-theme="light"] .visual-dock .iconbtn:hover{background:#0000000d;color:#161616}
+:root[data-theme="light"] .visual-lyrics[aria-pressed=true]{color:#161616;border-color:#16161659;background:#1616160f}
+:root[data-theme="light"] .visual-status{color:#3a3a3a}
 .visual-dock .iconbtn{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;background:transparent;color:#f8f7fa}
 .visual-dock .iconbtn:hover{background:#ffffff1a}
 .visual-dock button:focus-visible{outline:2px solid var(--now-accent);outline-offset:2px}
@@ -30,12 +48,10 @@ dialog.visual-effects--fullscreen{position:fixed;inset:0;width:100vw;height:100d
 .auto-sync-settings{margin-block:16px 24px}.auto-sync-settings label{display:flex;align-items:center;gap:8px}.auto-sync-settings input[type=checkbox]{width:16px;height:16px}.auto-sync-settings select{height:36px;padding:4px 8px}
 
 @media(max-width:760px){
- .visual-dock{max-width:calc(100% - 120px);flex-wrap:wrap;justify-content:center;border-radius:var(--muse-radius-lg)}
- .visual-dock-divider{display:none}
- .visual-modes button,.visual-lyrics{padding:0 10px;font-size:12px}
+ .visual-dock{max-width:calc(100% - 120px)}
+ .visual-lyrics{padding:0 10px;font-size:12px}
 }
-@media(max-width:520px){.visual-modes button{max-width:92px;overflow:hidden;text-overflow:ellipsis}}
-@media(prefers-reduced-motion:reduce){.visual-modes button,.visual-lyrics,.visual-display-actions{transition:none}}
+@media(prefers-reduced-motion:reduce){.visual-lyrics,.visual-display-actions{transition:none}}
 /* The status live region stays in the accessibility tree so changes are announced; it takes no space while empty. */
 .visual-status--empty{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .visual-fallback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

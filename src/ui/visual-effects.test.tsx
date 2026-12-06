@@ -2,7 +2,7 @@ import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/r
 import userEvent from '@testing-library/user-event';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {api} from '../native';
-import {VisualEffectsTab} from './visual-effects';
+import {VisualEffectsTab,VisualizerButton} from './visual-effects';
 const state=vi.hoisted(()=>({start:vi.fn(),stop:vi.fn(),dispose:vi.fn(),update:vi.fn(),construct:vi.fn()}));
 vi.mock('../native',()=>({native:true,api:{windowFullscreen:vi.fn(),enterFullscreen:vi.fn(),exitFullscreen:vi.fn()}}));
 vi.mock('@tauri-apps/api/event',()=>({listen:async()=>()=>{}}));
@@ -11,19 +11,45 @@ vi.mock('../visualizer/audio-analyzer',()=>({audioAnalyzer:{subscribe:(listener:
 vi.mock('../visualizer/engine',()=>({VisualizerEngine:class{constructor(){state.construct();}update=state.update;dispose=state.dispose;}}));
 afterEach(()=>{cleanup();vi.clearAllMocks();localStorage.clear();vi.restoreAllMocks();});
 
-it('offers four modes and no colour or tuning controls, switching modes without recreating audio analysis or graphics',async()=>{
- const user=userEvent.setup();render(<VisualEffectsTab/>);expect(screen.getByRole('status')).toHaveTextContent('');expect(screen.getByRole('status')).toHaveClass('visual-status--empty');
- expect(within(screen.getByRole('group',{name:'Visual effect'})).getAllByRole('button').map(button=>button.textContent)).toEqual(['Swirling smoke','Rising mist','Kaleido prism','Colour powder','Oil painting']);
- expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
- for(const name of ['Rising mist','Kaleido prism','Swirling smoke'])await user.click(screen.getByRole('button',{name}));
- expect(screen.queryByRole('button',{name:/settings/i})).not.toBeInTheDocument();expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+it('shows only Lyrics and Fullscreen in the dock and changes effect in place, without recreating audio analysis or graphics',()=>{
+ const {rerender}=render(<VisualEffectsTab mode="smoke"/>);expect(screen.getByRole('status')).toHaveTextContent('');expect(screen.getByRole('status')).toHaveClass('visual-status--empty');
+ expect(within(screen.getByRole('group',{name:'Visual controls'})).getAllByRole('button').map(button=>button.getAttribute('aria-label')??button.textContent)).toEqual(['Lyrics','Fullscreen visual']);
+ expect(screen.queryByRole('button',{name:/Visual effect/})).not.toBeInTheDocument();
+ rerender(<VisualEffectsTab mode="prism"/>);
+ expect(screen.getByRole('img',{name:'Kaleido prism music visualization'})).toBeInTheDocument();
+ expect(state.update).toHaveBeenLastCalledWith({mode:'prism',lyrics:false},false);
  expect(state.start).toHaveBeenCalledTimes(1);expect(state.construct).toHaveBeenCalledTimes(1);expect(state.dispose).not.toHaveBeenCalled();
- expect(JSON.parse(localStorage.getItem('muse.visual-effects.v2')!)).toEqual({mode:'smoke',lyrics:false});
  cleanup();expect(state.stop).toHaveBeenCalledTimes(1);expect(state.dispose).toHaveBeenCalledTimes(1);
 });
-it('restores the saved mode',()=>{
+it('restores the saved mode when no mode is given',()=>{
  localStorage.setItem('muse.visual-effects.v2',JSON.stringify({mode:'prism',lyrics:true}));render(<VisualEffectsTab/>);
- expect(screen.getByRole('button',{name:'Kaleido prism'})).toHaveAttribute('aria-pressed','true');
+ expect(screen.getByRole('img',{name:'Kaleido prism music visualization'})).toBeInTheDocument();
+});
+it('toggles the visual from the waveform and picks effects from the chevron menu',async()=>{
+ const user=userEvent.setup(),active=vi.fn(),mode=vi.fn();
+ const {rerender}=render(<VisualizerButton active={false} mode="smoke" onActiveChange={active} onModeChange={mode}/>);
+ const toggle=screen.getByRole('button',{name:'Visualizer'});expect(toggle).toHaveAttribute('aria-pressed','false');
+ await user.click(toggle);expect(active).toHaveBeenLastCalledWith(true);
+ const picker=screen.getByRole('button',{name:'Visual effect: Swirling smoke'});expect(picker).toHaveAttribute('aria-haspopup','menu');expect(picker).toHaveAttribute('aria-expanded','false');
+ await user.click(picker);
+ const menu=screen.getByRole('menu',{name:'Visual effect'});
+ expect(within(menu).getAllByRole('menuitemradio').map(item=>item.textContent)).toEqual(['Swirling smoke','Rising mist','Kaleido prism','Colour powder','Oil painting']);
+ expect(within(menu).getByRole('menuitemradio',{name:'Swirling smoke'})).toHaveAttribute('aria-checked','true');expect(within(menu).getByRole('menuitemradio',{name:'Swirling smoke'})).toHaveFocus();
+ await user.keyboard('{ArrowDown}{ArrowDown}');expect(within(menu).getByRole('menuitemradio',{name:'Kaleido prism'})).toHaveFocus();
+ active.mockClear();await user.keyboard('{Enter}');
+ expect(mode).toHaveBeenLastCalledWith('prism');expect(active).toHaveBeenCalledWith(true);
+ expect(screen.queryByRole('menu')).not.toBeInTheDocument();expect(picker).toHaveFocus();
+ rerender(<VisualizerButton active mode="prism" onActiveChange={active} onModeChange={mode}/>);
+ expect(screen.getByRole('button',{name:'Visualizer'})).toHaveAttribute('aria-pressed','true');
+ await user.click(screen.getByRole('button',{name:'Visual effect: Kaleido prism'}));await user.keyboard('{Escape}');
+ expect(screen.queryByRole('menu')).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'Visual effect: Kaleido prism'})).toHaveFocus();
+ await user.click(screen.getByRole('button',{name:'Visual effect: Kaleido prism'}));await user.click(document.body);expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+ active.mockClear();await user.click(screen.getByRole('button',{name:'Visual effect: Kaleido prism'}));await user.click(screen.getByRole('menuitemradio',{name:'Rising mist'}));
+ expect(mode).toHaveBeenLastCalledWith('mist');expect(active).not.toHaveBeenCalled();
+});
+it('dims the visual while lyrics are on',()=>{
+ const {rerender}=render(<VisualEffectsTab lyrics={false}/>);expect(screen.getByRole('region',{name:'Visual effects'})).not.toHaveClass('visual-effects--lyrics');
+ rerender(<VisualEffectsTab lyrics/>);expect(screen.getByRole('region',{name:'Visual effects'})).toHaveClass('visual-effects--lyrics');
 });
 it('reports the Lyrics toggle and H to the page, and ignores keys typed into fields',async()=>{
  const lyrics=vi.fn(),hide=vi.fn();const user=userEvent.setup();render(<><input aria-label="Search"/><VisualEffectsTab lyrics={false} onLyricsChange={lyrics} onToggleHidden={hide}/></>);

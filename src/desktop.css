@@ -605,6 +605,13 @@ input {
   padding: 0 4px;
   font-size: 12px;
 }
+/* A fixed-width position column keeps titles lined up on rows 1–9 and 10+. */
+.queue-track > .muted:first-child {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
 .queue-track small {
   display: block;
   font-size: 11px;

@@ -979,7 +979,7 @@ it("explains local catalog removal, supports cancel and retries without losing t
 it("merges Now Playing controls and supports a dismissible volume popup without leaving playback",async()=>{
   const user=userEvent.setup();act(()=>useMuse.setState({page:"now"}));render(<App/>);
   const toolbar=screen.getByRole("group",{name:"Now Playing controls"});
-  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Visualizer","Shuffle","Previous track","Play","Next track","Repeat: off","AirPlay / audio output","Open playback queue"]);
+  expect(within(toolbar).getAllByRole("button").map(button=>button.getAttribute("aria-label"))).toEqual(["Adjust volume","Visualizer","Visual effect: Swirling smoke","Shuffle","Previous track","Play","Next track","Repeat: off","AirPlay / audio output","Open playback queue"]);
   expect(screen.queryByRole("slider",{name:"Volume"})).not.toBeInTheDocument();
   const trigger=within(toolbar).getByRole("button",{name:"Adjust volume"});await user.click(trigger);
   expect(screen.getByRole("dialog",{name:"Volume controls"})).toBeVisible();expect(screen.getByRole("slider",{name:"Volume"})).toHaveFocus();
@@ -1031,6 +1031,12 @@ expect(page).not.toHaveClass("now-page--hidden");await user.keyboard("h");expect
   expect(screen.queryByRole("region",{name:"Visual effects"})).not.toBeInTheDocument();
   expect(container.querySelector(".now-page")).not.toHaveClass("now-page--visual");
   await user.click(toggle);expect(container.querySelector(".now-page")).toHaveClass("now-page--visual");
+  await user.click(toggle);
+  await user.click(screen.getByRole("button",{name:"Visual effect: Swirling smoke"}));await user.click(screen.getByRole("menuitemradio",{name:"Rising mist"}));
+  expect(container.querySelector(".now-page")).toHaveClass("now-page--visual");expect(toggle).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("img",{name:"Rising mist music visualization"})).toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem("muse.visual-effects.v2")!)).toMatchObject({mode:"mist",lyrics:true});
+  expect(within(screen.getByRole("group",{name:"Visual controls"})).queryByRole("button",{name:/Visual effect/})).not.toBeInTheDocument();
   await user.keyboard("{Escape}");expect(useMuse.getState().page).not.toBe("now");
   }finally{context.mockRestore();}
 });
