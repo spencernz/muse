@@ -159,13 +159,14 @@ export function AlbumScreen() {
       pinned
         ? tiles.filter((t) => !(t.kind === "album" && t.target === id))
         : [
-            ...tiles,
+            // New pins go first, into Home's top row.
             {
               id: crypto.randomUUID(),
               kind: "album",
               target: id,
               size: "small",
             } satisfies Tile,
+            ...tiles,
           ],
     );
   return (
@@ -310,13 +311,14 @@ export function SongsScreen() {
       pinned
         ? tiles.filter((t) => !(t.kind === "artist" && t.target === context))
         : [
-            ...tiles,
+            // New pins go first, into Home's top row.
             {
               id: crypto.randomUUID(),
               kind: "artist",
               target: context,
               size: "wide",
             },
+            ...tiles,
           ],
     );
   return (

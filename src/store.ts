@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
 import { api, native } from "./native";
 import { emptyLibrary, emptyPlayback } from "./types";
+import { uniqueTiles } from "./tiles";
 import type {
   Library,
   Page,
@@ -108,8 +109,11 @@ export const useMuse = create<MuseState>((set, get) => ({
     }),
   refresh: async () => {
     try {
-      const library = await api.library();
+      const loaded = await api.library();
+      const tiles = uniqueTiles(loaded.tiles);
+      const library = { ...loaded, tiles };
       set((s) => ({ library, revision: s.revision + 1, error: null }));
+      if (tiles.length !== loaded.tiles.length) await api.tiles(tiles);
     } catch (e) {
       get().fail(e);
     }
@@ -144,7 +148,8 @@ export const useMuse = create<MuseState>((set, get) => ({
       set({ importing: false });
     }
   },
-  saveTiles: async (tiles) => {
+  saveTiles: async (requested) => {
+    const tiles = uniqueTiles(requested);
     try {
       await api.tiles(tiles);
       set((s) => ({ library: { ...s.library, tiles } }));

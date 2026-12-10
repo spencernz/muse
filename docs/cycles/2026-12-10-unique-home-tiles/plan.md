@@ -1,0 +1,54 @@
+# Steps
+- [x] Add `src/tiles.ts`: `tileKey`, `uniqueTiles`, `addableTileKinds`, `BUILT_IN_TILE_KINDS`.
+- [x] `src/store.ts`: `saveTiles` saves `uniqueTiles(tiles)`; `refresh` dedupes loaded tiles and saves them back when anything was dropped.
+- [x] `src/ui/home.tsx`: render add buttons from `addableTileKinds(tiles)`; show "Every tile is on Home." when none remain.
+- [x] `src/ui/home.tsx`: after an add button is used it disappears, so focus moves to the next add button, or to the editor when none remain.
+- [x] Tests: `src/tiles.test.ts` for the helpers; `src/ui/app.test.tsx` for hidden/returning add buttons and dedupe on load.
+
+- [x] `src/ui/home.tsx`: pointer-based drag (pointerdown on a tile, window move/up listeners, live preview with `moveTile`); remove HTML drag and drop.
+- [x] `src/tiles.ts`: `moveTile`, `tileAlbum`, `tileCovers`.
+- [x] `src/ui/home.tsx` + `src/desktop.css`: `TileButton` uses `useAlbumAtmosphere` for the wash colour; cover fills and fades into it.
+- [x] Tests for drag, click without reorder, `moveTile`, `assignTileCovers`.
+
+- [x] Round 5: `tileCovers(..., turn)` gives each rotating tile its own turn count (tile j advances on steps j+1, j+1+k, ...); `src/ui/home.tsx` runs a 6 s step timer (paused in edit mode, hidden window, reduced motion); new cover fades in, wash colour eases.
+- [x] Round 5 tests: rotation and distinctness in `src/tiles.test.ts`; timer advances a cover and stops in edit mode in `src/ui/app.test.tsx`.
+
+- [x] Round 6: push transition in `WashArt` (preload with `decode`, then old cover slides out and new slides in, random direction different from the last), CSS keyframes in `src/desktop.css`, none under reduced motion.
+
+- [x] Round 9: `pinnedTiles`/`gridTiles` split in `src/tiles.ts`; Home grid, drag, arrows, covers and add-buttons work on grid tiles only and save `[...pins, ...grid]`; `PinnedRow` above the tiles; Unpin buttons in edit mode; CSS in `src/desktop.css`; tests.
+
+# Validation
+- `npx vitest run src/tiles.test.ts src/ui/app.test.tsx`
+- `make typecheck`, `make lint`
+- UI: edit mode at a normal and a narrow window width; keyboard focus on the add buttons and remove button.
+
+# Progress and decisions
+- The four identical album tiles in the user's screenshot are `recent` tiles from repeated `+ recent` clicks: all show the most recent album.
+- Untargeted `album` tiles (two in the default layout) are suggestion slots that show different albums by position, so they are kept, not merged.
+- Album and artist pages already toggled Pin/Unpin; `saveTiles` now dedupes too, which covers a double click before the store updates.
+- The browser check showed focus dropping to the page body when the used add button disappears; added the focus move and a test for it.
+
+# Results
+- Round 2 (2026-12-10): user picked colour wash from the first mockup, then asked for an immersive-cover mockup before the code. The drafted wash code is in the tree; not yet checked in a browser or the app. Pointer drag checked in the Vite preview (Chromium): dragging favourites onto recently added saved the new order. Native WebKit drag still unchecked. `make typecheck`, `make lint`, full `npx vitest run` (172 tests) passed on the draft.
+- `npx vitest run src/tiles.test.ts src/ui/app.test.tsx`: passed. Full `npx vitest run`: 23 files, 166 tests passed.
+- `make typecheck`: passed. `make lint`: passed.
+- UI: the installed MiMu.app was running (single instance), so `npm run desktop` could not start. Checked edit mode in the Vite dev server in a browser, with the screenshot's layout (favourites, shuffle, playlists, recently added, four `recent`) injected into the store and `saveTiles` stubbed to stay in memory. The duplicates collapsed to one `recent` tile; only `+ collection` was offered; adding it showed "Every tile is on Home."; removing shuffle brought `+ shuffle` back. Checked at 800px, 1400px and 560px wide in Dark: the chip row and note wrap cleanly. Keyboard: add buttons show the focus ring; Enter adds and focus moves to the next button.
+- Not checked: the native app itself, Light theme, and the save-back of a cleaned layout against the real settings store (covered by the Vitest test with a mocked `api.tiles`).
+- `src/ui/app.test.tsx` already had Prettier differences before this change; not reformatted here.
+- Round 3 (2026-12-10): user approved the immersive wash mockup. Browser check found two problems, both fixed: the wash (atmosphere `surface`) was too dark against bright covers, now `color-mix` of the cover accent 46% with near-black; covers followed tile position, so a reorder swapped colours, now picked by kind (test added).
+- UI check in the Vite preview with six synthetic SVG covers injected into the store and `saveTiles` stubbed in memory: Dark at about 1000px and 800px wide, Light at 560px wide; square, medium, wide and artist tiles; edit mode; a mouse drag of favourites onto recently added saved the new order. White label contrast on the wash measured about 6:1 to 9:1. The album caption appears on hover or focus by existing design.
+- Final: `make typecheck` passed, `make lint` passed, `npx vitest run` 23 files and 173 tests passed.
+- Not checked: the native desktop app (installed MiMu.app was running, single instance), so drag in macOS WebKit and real covers are unverified. Check with `npm run desktop` after quitting MiMu, or after `npm run bundle`.
+- Round 4 (2026-12-10): replaced the size `<select>` with a `role="group"` of three `aria-pressed` icon buttons (`TILE_SIZES` in `src/ui/home.tsx`, `.tile-sizes` in `src/desktop.css`); the size test now clicks the Wide button. `make typecheck`, `make lint`, `npx vitest run` (173 tests) passed.
+- The user quit MiMu.app and the dev build (`npm run desktop`) is running, but computer use cannot see it: the dev binary is unbundled, so it is not the granted `local.muse.player` app and its window is hidden from screenshots. Native check of the wash, drag and size icons is left to the user.
+- User checked the dev build (`npm run desktop`) on 2026-12-10: colour wash with real covers, drag to rearrange, and the size icons all work. All acceptance criteria verified.
+- Round 5 (2026-12-10): rotating covers. `tileCovers` takes a `turn`; `useCoverTurn` in `src/ui/home.tsx` steps every `COVER_STEP_MS` (6 s), paused in edit mode, while `document.hidden`, and under reduced motion; `WashArt` keeps the old cover under the new one, which fades in once loaded; the wash colour eases over 0.8 s. Tests: 3 in `src/tiles.test.ts` (one tile per turn, distinct covers, recently added limited to the 12 newest, album tiles fixed), 1 in `src/ui/app.test.tsx` (timer changes one cover, edit mode holds). `make typecheck`, `make lint`, `npx vitest run` (23 files, 177 tests) passed.
+- Browser preview with 10 synthetic covers: over two 6 s steps, playlists then collection changed cover, each time only that tile, and the wash colour followed; covers stayed distinct. Not checked in the native window (computer use cannot see the unbundled dev binary).
+- Round 6 (2026-12-10): push transition. `WashArt` preloads the next cover with `Image.decode()`, then renders the old cover as `.push-out` and the new as `.push-in` under `.wash-art.push-{up,down,left,right}`; the direction is random but never the last one. `.wash-art` clips with `overflow: hidden`, so the slide stays inside the faded art area. First attempt did not move: an `animation` shorthand on a more specific selector reset `animation-name`; now longhands. Browser preview, sampled 150-250 ms into three swaps: up, left, down, with old and new covers both mid-slide. `make typecheck`, `make lint`, `npx vitest run` (23 files, 177 tests) passed. Native window not checked by me.
+- Round 7 (2026-12-10): hover label chip. `.tile-label` on wash tiles gets a rounded background (`color-mix` of the wash 72% with black) on tile hover or button `:focus-visible`; negative margin keeps the text in place. The plain wash colour was too close to the tile bottom to show, so it is darkened. Checked by hovering favourites and collection in the browser preview. `make typecheck`, `make lint`, `npx vitest run` (177 tests) passed.
+- Round 7b (2026-12-10): user wanted the hover background full width, not a chip. Now a `::before` band under `.tile-label` (inset -10px above the text, extending past both sides and the bottom, clipped by the tile's rounded overflow), darkened wash colour, fading in on hover or `:focus-visible`. Checked by hovering recently added (wide) and favourites (small) in the browser preview. `make typecheck`, `make lint`, `npx vitest run` (177 tests) passed.
+- Round 7c (2026-12-10): album tiles (recently played, pinned albums) had their own caption style, a gradient fade, so the band did not apply. Their hover caption now sits on the same solid darkened-wash band (`.tile-cell .tile.art .tile-caption`). Checked by hovering a wide recently played tile in the browser preview. `make typecheck`, `make lint`, `npx vitest run` (177 tests) passed.
+- Round 8 (2026-12-10): new album and artist pins are prepended to the tile list (`src/ui/library.tsx`), so they land in Home's top row; the pinned-collection note now shows for any targeted album or artist tile. Tests: the album pin test expects the new tile first; a new test shows the note for a pinned artist. `make typecheck`, `make lint`, `npx vitest run` (23 files, 178 tests) passed. Existing pins keep their place (the user's Taylor Swift tile stays last until moved or re-pinned).
+- Round 9 (2026-12-10): standalone Pinned row (mockup A). `isPinnedTile` in `src/tiles.ts`; Home splits `library.tiles` into `pins` and grid `tiles` (memoised), grid edits save `[...pins, ...grid]` via `saveGrid`; `PinnedRow` renders albums as square covers and artists as round portraits (facet cover, else an album by that artist, else the name), opens the page on click, scrolls sideways, hides when empty; Edit tiles shows an Unpin button per pin. Round 8's prepend keeps newest pins first. Tests: pins render in the row above the grid and not as tiles, reordering tiles keeps pins first, Unpin removes only that pin, clicking an artist pin opens the artist page, the row hides with no pins. `make typecheck`, `make lint`, `npx vitest run` (23 files, 180 tests) passed. Browser preview: 1200px Dark and 560px Light, normal and edit mode.
+- Round 9b (2026-12-10): artist pins use the artist photo. `ArtistPinCover` calls `api.artistInfo(name)`, which reads the locally saved photo and only looks online when artist info is enabled; it falls back to the facet or album cover. Test: the pinned artist shows the photo path from `artistInfo`. `make typecheck`, `make lint`, `npx vitest run` (180 tests) passed. Not visible in the browser preview (no native API); the user's dev app has it.
+- Round 10 (2026-12-10): removed the "Your pinned collection is saved on this device." note from Home, its `.pinned-note` CSS and its test (user request).

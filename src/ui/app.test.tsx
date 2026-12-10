@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SettingsScreen } from "./settings";
 import { App } from "./app";
+import { COVER_STEP_MS } from "./home";
 import { AddToPlaylist, TrackList } from "./tracks";
 import { api } from "../native";
 import { useMuse } from "../store";
@@ -326,10 +327,11 @@ it("persists changed tile sizes and order through native commands", async () => 
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole("button", { name: "Edit tiles" }));
-  await user.selectOptions(
-    screen.getByLabelText("Size of Evening studies"),
-    "wide",
-  );
+  const sizes = screen.getByRole("group", { name: "Size of Evening studies" });
+  expect(
+    within(sizes).getByRole("button", { name: "Big · 2×2" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await user.click(within(sizes).getByRole("button", { name: "Wide · 2×1" }));
   await waitFor(() =>
     expect(api.tiles).toHaveBeenCalledWith(
       expect.arrayContaining([
@@ -346,6 +348,226 @@ it("persists changed tile sizes and order through native commands", async () => 
       expect.objectContaining({ id: "one" }),
     ]),
   );
+});
+
+it("reorders tiles by dragging with the pointer in edit mode", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.tiles).mockResolvedValue(undefined);
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Edit tiles" }));
+  const cell = (name: string) =>
+    screen.getByRole("button", { name }).closest(".tile-cell") as HTMLElement;
+  const from = cell("favourites"),
+    target = cell("Evening studies");
+  const elementFromPoint = vi.fn(() => target);
+  Object.defineProperty(document, "elementFromPoint", {
+    configurable: true,
+    value: elementFromPoint,
+  });
+  fireEvent.pointerDown(from, { button: 0, clientX: 200, clientY: 50 });
+  fireEvent.pointerMove(from, { clientX: 40, clientY: 50 });
+  expect(cell("favourites")).toHaveClass("dragging");
+  expect(api.tiles).not.toHaveBeenCalled();
+  fireEvent.pointerUp(cell("favourites"), { clientX: 40, clientY: 50 });
+  await waitFor(() =>
+    expect(api.tiles).toHaveBeenLastCalledWith([
+      expect.objectContaining({ id: "two" }),
+      expect.objectContaining({ id: "one" }),
+    ]),
+  );
+  expect(cell("favourites")).not.toHaveClass("dragging");
+  delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+});
+
+it("does not reorder on a plain click in edit mode", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Edit tiles" }));
+  await user.click(screen.getByRole("button", { name: "favourites" }));
+  expect(api.tiles).not.toHaveBeenCalled();
+});
+
+it("rotates borrowed tile covers on a timer and holds them while editing", async () => {
+  vi.useFakeTimers();
+  try {
+    const albums = ["a", "b", "c", "d", "e"].map((id, i) => ({
+      ...album,
+      id,
+      title: id,
+      cover: `/covers/${id}.jpg`,
+      lastPlayed: 10 - i,
+    }));
+    act(() =>
+      useMuse.setState({
+        library: {
+          ...library,
+          albums,
+          tiles: [
+            { id: "f", kind: "favourites", size: "small", target: null },
+            { id: "s", kind: "shuffle", size: "small", target: null },
+          ],
+        },
+      }),
+    );
+    render(<App />);
+    const covers = () =>
+      [...document.querySelectorAll(".wash-art img[data-cover]")].map((img) =>
+        img.getAttribute("src"),
+      );
+    const before = covers();
+    expect(before).toHaveLength(2);
+    await act(async () => vi.advanceTimersByTime(COVER_STEP_MS));
+    const after = covers();
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+    const pushed = document.querySelector(".wash-art img.push-in");
+    expect(pushed?.parentElement?.className).toMatch(
+      /push-(up|down|left|right)/,
+    );
+    expect(document.querySelectorAll(".wash-art img.push-out")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Edit tiles" }));
+    await act(async () => vi.advanceTimersByTime(COVER_STEP_MS * 3));
+    expect(covers()).toEqual(after);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("shows pins in their own row above the tiles and unpins them in edit mode", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.tiles).mockResolvedValue(undefined);
+  act(() =>
+    useMuse.setState({
+      library: {
+        ...library,
+        tiles: [
+          { id: "pa", kind: "album", size: "small", target: album.id },
+          { id: "pr", kind: "artist", size: "wide", target: "Sample Artist" },
+          ...library.tiles,
+        ],
+      },
+    }),
+  );
+  vi.mocked(api.artistInfo).mockResolvedValue({
+    name: "Sample Artist",
+    description: null,
+    bio: null,
+    image: "/artists/sample.jpg",
+    imageSource: "deezer",
+    hasSource: true,
+  });
+  render(<App />);
+  const row = screen.getByRole("region", { name: "Pinned" });
+  // Artist pins use the artist photo from the artist page.
+  await waitFor(() =>
+    expect(
+      within(row).getByRole("img", { name: "Cover for Sample Artist" }),
+    ).toHaveAttribute("src", "/artists/sample.jpg"),
+  );
+  within(row).getByRole("button", { name: "Evening studies by Sample Artist" });
+  within(row).getByRole("button", { name: "Sample Artist, artist" });
+  // Pins are not tiles.
+  expect(document.querySelectorAll(".tile-cell")).toHaveLength(2);
+  const grid = document.querySelector(".tiles");
+  expect(grid && row.compareDocumentPosition(grid)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit tiles" }));
+  // Reordering tiles keeps the pins, first.
+  await user.click(
+    screen.getByRole("button", { name: "Move favourites earlier" }),
+  );
+  await waitFor(() =>
+    expect(vi.mocked(api.tiles).mock.lastCall?.[0].map((t) => t.id)).toEqual([
+      "pa",
+      "pr",
+      "two",
+      "one",
+    ]),
+  );
+  await user.click(
+    within(row).getByRole("button", { name: "Unpin Evening studies" }),
+  );
+  await waitFor(() =>
+    expect(vi.mocked(api.tiles).mock.lastCall?.[0].map((t) => t.id)).toEqual([
+      "pr",
+      "two",
+      "one",
+    ]),
+  );
+  await user.click(screen.getByRole("button", { name: "Done editing" }));
+  await user.click(
+    within(screen.getByRole("region", { name: "Pinned" })).getByRole(
+      "button",
+      { name: "Sample Artist, artist" },
+    ),
+  );
+  expect(useMuse.getState().page).toBe("artist");
+  expect(useMuse.getState().context).toBe("Sample Artist");
+});
+
+it("hides the pinned row when nothing is pinned", () => {
+  render(<App />);
+  expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull();
+});
+
+it("offers each built-in tile only once in edit mode", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.tiles).mockResolvedValue(undefined);
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Edit tiles" }));
+  expect(
+    screen.queryByRole("button", { name: "+ favourites" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "+ recent" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "+ shuffle" }));
+  expect(
+    screen.queryByRole("button", { name: "+ shuffle" }),
+  ).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "+ playlists" })).toHaveFocus(),
+  );
+  expect(
+    useMuse.getState().library.tiles.filter((t) => t.kind === "shuffle"),
+  ).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Unpin shuffle all" }));
+  expect(
+    screen.getByRole("button", { name: "+ shuffle" }),
+  ).toBeInTheDocument();
+  for (const name of [
+    "+ shuffle",
+    "+ playlists",
+    "+ recently added",
+    "+ collection",
+  ])
+    await user.click(screen.getByRole("button", { name }));
+  expect(screen.getByText("Every tile is on Home.")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByText("Every tile is on Home.").parentElement).toHaveFocus(),
+  );
+});
+
+it("drops duplicate tiles on load and saves the cleaned layout", async () => {
+  vi.mocked(api.tiles).mockResolvedValue(undefined);
+  vi.mocked(api.library).mockResolvedValue({
+    ...library,
+    tiles: [
+      ...library.tiles,
+      { id: "three", kind: "recent", size: "small", target: null },
+      { id: "four", kind: "album", size: "small", target: album.id },
+      { id: "five", kind: "album", size: "small", target: album.id },
+    ],
+  });
+  await act(() => useMuse.getState().refresh());
+  const ids = ["one", "two", "four"];
+  expect(useMuse.getState().library.tiles.map((t) => t.id)).toEqual(ids);
+  expect(api.tiles).toHaveBeenCalledOnce();
+  expect(vi.mocked(api.tiles).mock.calls[0][0].map((t) => t.id)).toEqual(ids);
+  vi.mocked(api.library).mockResolvedValue(library);
+  await act(() => useMuse.getState().refresh());
+  expect(api.tiles).toHaveBeenCalledOnce();
 });
 
 it("uses the created playlist ID even when names already exist", async () => {
@@ -457,11 +679,11 @@ it("preserves album actions and local hero artwork", async () => {
   );
   await user.click(screen.getByRole("button", { name: "Pin" }));
   await waitFor(() =>
-    expect(api.tiles).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: "album", target: album.id }),
-      ]),
-    ),
+    expect(api.tiles).toHaveBeenCalledWith([
+      // A new pin goes first, into Home's top row.
+      expect.objectContaining({ kind: "album", target: album.id }),
+      ...library.tiles,
+    ]),
   );
   await user.click(
     screen.getAllByRole("button", { name: "Add to playlist" })[0],

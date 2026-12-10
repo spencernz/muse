@@ -1,4 +1,12 @@
-import { useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -7,6 +15,7 @@ import {
   Library,
   Music2,
   Pin,
+  PinOff,
   Shuffle,
   SlidersHorizontal,
   Trash2,
@@ -14,19 +23,345 @@ import {
 } from "lucide-react";
 import { AiDjSuggestions } from "./ai-playlist";
 import { useMuse } from "../store";
+import { api, artwork } from "../native";
+import { useAlbumAtmosphere } from "../use-album-atmosphere";
+import {
+  addableTileKinds,
+  isPinnedTile,
+  moveTile,
+  tileAlbum,
+  tileCovers,
+} from "../tiles";
 import type { Tile, TileSize } from "../types";
 import { AlbumCard, Cover, Heading } from "./shared";
+
+const TILE_SIZES: {
+  size: TileSize;
+  label: string;
+  box: { x: number; y: number; width: number; height: number };
+}[] = [
+  {
+    size: "small",
+    label: "Small · 1×1",
+    box: { x: 5, y: 5, width: 6, height: 6 },
+  },
+  {
+    size: "wide",
+    label: "Wide · 2×1",
+    box: { x: 1.5, y: 5, width: 13, height: 6 },
+  },
+  {
+    size: "medium",
+    label: "Big · 2×2",
+    box: { x: 2, y: 2, width: 12, height: 12 },
+  },
+];
+
+type TileDrag = {
+  id: string;
+  x: number;
+  y: number;
+  over: number;
+  moved: boolean;
+};
+
+/** A tile drawn from a cover: the cover's colour fills what the art does not. */
+function TileButton({
+  cover,
+  className,
+  label,
+  onClick,
+  children,
+}: {
+  cover?: string;
+  className: string;
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  const theme = useAlbumAtmosphere(cover ? artwork(cover) : undefined);
+  return (
+    <button
+      className={className}
+      onClick={onClick}
+      aria-label={label}
+      style={
+        cover ? ({ "--wash-tone": theme.accent } as CSSProperties) : undefined
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Seconds between cover changes; one borrowing tile changes per step. */
+export const COVER_STEP_MS = 6000;
+
+/** Counts rotation steps while the Home tiles are on show and may move. */
+function useCoverTurn(active: boolean) {
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (
+      !active ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const timer = setInterval(() => {
+      if (!document.hidden) setTurn((t) => t + 1);
+    }, COVER_STEP_MS);
+    return () => clearInterval(timer);
+  }, [active]);
+  return turn;
+}
+
+const PUSHES = ["up", "down", "left", "right"] as const;
+type Push = (typeof PUSHES)[number];
+
+/**
+ * The cover behind a wash tile. Once a new cover has loaded it pushes the old
+ * one out of the tile, each time in a different direction.
+ */
+function WashArt({ cover }: { cover: string }) {
+  const [view, setView] = useState<{
+    current: string;
+    previous: string | null;
+    push: Push;
+    step: number;
+  }>({ current: cover, previous: null, push: "up", step: 0 });
+  const shown = view.current;
+  useEffect(() => {
+    if (cover === shown) return;
+    let live = true;
+    const next = new Image();
+    next.src = artwork(cover) ?? "";
+    void (next.decode?.() ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => {
+        if (!live) return;
+        setView((v) => ({
+          current: cover,
+          previous: v.current,
+          // Any direction but the last one.
+          push: PUSHES[
+            (PUSHES.indexOf(v.push) + 1 + Math.floor(Math.random() * 3)) % 4
+          ],
+          step: v.step + 1,
+        }));
+      });
+    return () => {
+      live = false;
+    };
+  }, [cover, shown]);
+  return (
+    <span className={`wash-art push-${view.push}`} aria-hidden="true">
+      {view.previous && (
+        <img
+          key={`out-${view.step}`}
+          className="push-out"
+          src={artwork(view.previous)}
+          alt=""
+          draggable={false}
+        />
+      )}
+      <img
+        key={`in-${view.step}`}
+        className={view.step ? "push-in" : undefined}
+        data-cover={view.current}
+        src={artwork(view.current)}
+        alt=""
+        draggable={false}
+      />
+    </span>
+  );
+}
+
+/**
+ * An artist pin's portrait: the artist photo saved for the artist page when
+ * artist info is on, else an album cover of theirs.
+ */
+function ArtistPinCover({
+  name,
+  fallback,
+}: {
+  name: string;
+  fallback?: string | null;
+}) {
+  const [photo, setPhoto] = useState<{ name: string; image: string | null }>();
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve()
+      .then(() => api.artistInfo(name))
+      .then(
+        (info) => active && setPhoto({ name, image: info?.image ?? null }),
+        () => active && setPhoto({ name, image: null }),
+      );
+    return () => {
+      active = false;
+    };
+  }, [name]);
+  const path = (photo?.name === name && photo.image) || fallback;
+  return <Cover key={path} path={path} title={name} artist="Artist" />;
+}
+
+/** Pinned albums (square covers) and artists (round portraits), newest first. */
+function PinnedRow({
+  pins,
+  editing,
+  onUnpin,
+}: {
+  pins: Tile[];
+  editing: boolean;
+  onUnpin: (id: string) => void;
+}) {
+  const library = useMuse((s) => s.library),
+    navigate = useMuse((s) => s.navigate);
+  const items = pins.flatMap((pin) => {
+    const target = pin.target ?? "";
+    if (pin.kind === "album") {
+      const album = library.albums.find((a) => a.id === target);
+      return album
+        ? [
+            {
+              pin,
+              artist: false,
+              title: album.title,
+              sub: album.artist,
+              cover: album.cover,
+              open: () => navigate("album", album.id),
+            },
+          ]
+        : [];
+    }
+    const cover =
+      library.artists.find((a) => a.name === target)?.cover ??
+      library.albums.find((a) => a.artist === target && a.cover)?.cover;
+    return [
+      {
+        pin,
+        artist: true,
+        title: target,
+        sub: "Artist",
+        cover,
+        open: () => navigate("artist", target),
+      },
+    ];
+  });
+  if (!items.length) return null;
+  return (
+    <section className="pinned-row" aria-labelledby="pinned-heading">
+      <h2 className="section-title" id="pinned-heading">
+        <Pin size={14} aria-hidden="true" />
+        Pinned
+      </h2>
+      <div className="pinned-scroll">
+        {items.map((item) => (
+          <div
+            className={`pinned-card ${item.artist ? "artist" : ""}`}
+            key={item.pin.id}
+          >
+            <button
+              className="pinned-open"
+              onClick={item.open}
+              aria-label={
+                item.artist
+                  ? `${item.title}, artist`
+                  : `${item.title} by ${item.sub}`
+              }
+            >
+              <div className="cover">
+                {item.artist ? (
+                  <ArtistPinCover name={item.title} fallback={item.cover} />
+                ) : (
+                  <Cover
+                    path={item.cover}
+                    title={item.title}
+                    artist={item.sub}
+                  />
+                )}
+              </div>
+              <span className="pinned-title">{item.title}</span>
+              <span className="pinned-sub">{item.sub}</span>
+            </button>
+            {editing && (
+              <button
+                className="iconbtn pinned-unpin"
+                aria-label={`Unpin ${item.title}`}
+                title={`Unpin ${item.title}`}
+                onClick={() => onUnpin(item.pin.id)}
+              >
+                <PinOff size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export function HomeScreen() {
   const library = useMuse((s) => s.library),
     saveTiles = useMuse((s) => s.saveTiles),
     navigate = useMuse((s) => s.navigate);
   const [editing, setEditing] = useState(false),
-    [drag, setDrag] = useState<string | null>(null);
-  const tiles = library.tiles;
+    [drag, setDrag] = useState<TileDrag | null>(null),
+    editor = useRef<HTMLDivElement>(null);
+  // Pinned albums and artists get their own row; the grid holds the rest.
+  const pins = useMemo(
+      () => library.tiles.filter(isPinnedTile),
+      [library.tiles],
+    ),
+    tiles = useMemo(
+      () => library.tiles.filter((t) => !isPinnedTile(t)),
+      [library.tiles],
+    ),
+    saveGrid = useCallback(
+      (next: Tile[]) => saveTiles([...pins, ...next]),
+      [pins, saveTiles],
+    ),
+    addable = addableTileKinds(tiles),
+    dragFrom = drag ? tiles.findIndex((t) => t.id === drag.id) : -1,
+    // While a tile is dragged, show it at the spot it would drop into.
+    shown =
+      drag?.moved && dragFrom >= 0
+        ? moveTile(tiles, dragFrom, drag.over)
+        : tiles;
   const recent = [...library.albums].sort(
     (a, b) => b.lastPlayed - a.lastPlayed || b.addedAt - a.addedAt,
   );
+  const turn = useCoverTurn(!editing),
+    covers = tileCovers(tiles, library.albums, library.artists, recent, turn);
+  useEffect(() => {
+    if (!drag) return;
+    const from = tiles.findIndex((t) => t.id === drag.id);
+    const onMove = (e: PointerEvent) => {
+      const moved =
+        drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6;
+      const cell = document
+        .elementFromPoint?.(e.clientX, e.clientY)
+        ?.closest<HTMLElement>(".tile-cell");
+      const over =
+        cell?.dataset.index && cell.dataset.tileId !== drag.id
+          ? Number(cell.dataset.index)
+          : drag.over;
+      if (moved !== drag.moved || over !== drag.over)
+        setDrag({ ...drag, moved, over });
+    };
+    const onUp = () => {
+      if (drag.moved && from >= 0 && from !== drag.over)
+        void saveGrid(moveTile(tiles, from, drag.over));
+      setDrag(null);
+    };
+    const onCancel = () => setDrag(null);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+    };
+  }, [drag, tiles, saveGrid]);
   const hour = new Date().getHours(),
     greeting =
       hour < 12
@@ -35,21 +370,32 @@ export function HomeScreen() {
           ? "Good afternoon."
           : "Good evening.";
   function move(from: number, to: number) {
-    if (to < 0 || to >= tiles.length) return;
-    const next = [...tiles];
-    const [tile] = next.splice(from, 1);
-    next.splice(to, 0, tile);
-    void saveTiles(next);
+    if (to < 0 || to >= tiles.length || from === to) return;
+    void saveGrid(moveTile(tiles, from, to));
+  }
+  async function add(kind: (typeof addable)[number], index: number) {
+    await saveGrid([
+      ...tiles,
+      {
+        id: crypto.randomUUID(),
+        kind,
+        size: kind === "collection" ? "wide" : "small",
+        target: null,
+      },
+    ]);
+    // The used button disappears; keep keyboard focus in the editor.
+    requestAnimationFrame(() => {
+      const chips = editor.current?.querySelectorAll("button");
+      const next = chips?.[Math.min(index, chips.length - 1)];
+      (next ?? editor.current)?.focus();
+    });
   }
   function resize(id: string, size: TileSize) {
-    void saveTiles(tiles.map((t) => (t.id === id ? { ...t, size } : t)));
+    void saveGrid(tiles.map((t) => (t.id === id ? { ...t, size } : t)));
   }
   function activate(tile: Tile, index: number) {
     if (tile.kind === "recent" || tile.kind === "album") {
-      const album = tile.target
-        ? library.albums.find((a) => a.id === tile.target)
-        : (recent[tile.kind === "recent" ? 0 : index === 2 ? 1 : 2] ??
-          recent[0]);
+      const album = tileAlbum(tile, index, library.albums, recent);
       if (album) navigate("album", album.id);
       else void useMuse.getState().importFolders();
     } else if (tile.kind === "artist" && tile.target)
@@ -81,50 +427,42 @@ export function HomeScreen() {
         Everything you love, all in one place.
       </Heading>
       {editing && (
-        <div className="tile-editor notice">
+        <div className="tile-editor notice" ref={editor} tabIndex={-1}>
           <p>
             Drag tiles to rearrange, or use the arrow buttons. Pin albums and
             artists from their library pages.
           </p>
-          <div className="actions compact">
-            {(
-              [
-                "favourites",
-                "shuffle",
-                "playlists",
-                "added",
-                "collection",
-                "recent",
-              ] as const
-            ).map((kind) => (
-              <button
-                className="secondary"
-                key={kind}
-                onClick={() =>
-                  void saveTiles([
-                    ...tiles,
-                    {
-                      id: crypto.randomUUID(),
-                      kind,
-                      size: kind === "collection" ? "wide" : "small",
-                      target: null,
-                    },
-                  ])
-                }
-              >
-                + {kind === "added" ? "recently added" : kind}
-              </button>
-            ))}
-          </div>
+          {addable.length ? (
+            <div className="actions compact">
+              {addable.map((kind, index) => (
+                <button
+                  className="secondary"
+                  key={kind}
+                  onClick={() => void add(kind, index)}
+                >
+                  + {kind === "added" ? "recently added" : kind}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="sub">Every tile is on Home.</p>
+          )}
         </div>
       )}
+      <PinnedRow
+        pins={pins}
+        editing={editing}
+        onUnpin={(id) =>
+          void saveTiles(library.tiles.filter((t) => t.id !== id))
+        }
+      />
       <div className="tile-layout">
         <div className="tiles">
-          {tiles.map((tile, index) => {
-            const album = tile.target
-              ? library.albums.find((a) => a.id === tile.target)
-              : (recent[tile.kind === "recent" ? 0 : index === 2 ? 1 : 2] ??
-                recent[0]);
+          {shown.map((tile, index) => {
+            // Album slots follow the saved order, so a drag preview keeps its art.
+            const savedIndex = tiles.indexOf(tile),
+              album = tileAlbum(tile, savedIndex, library.albums, recent),
+              cover = covers.get(tile.id);
             const isArt = tile.kind === "album" || tile.kind === "recent",
               artist =
                 tile.kind === "artist"
@@ -166,29 +504,32 @@ export function HomeScreen() {
                         : "lilac";
             return (
               <article
-                className={`tile-cell ${tile.size} ${editing ? "editing" : ""}`}
+                className={`tile-cell ${tile.size} ${editing ? "editing" : ""} ${drag?.moved && drag.id === tile.id ? "dragging" : ""}`}
                 key={tile.id}
-                draggable={editing}
-                onDragStart={(event) => {
-                  event.dataTransfer.setData("text/plain", tile.id);
-                  event.dataTransfer.effectAllowed = "move";
-                  setDrag(tile.id);
-                }}
-                onDragOver={(e) => editing && e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const from = tiles.findIndex(
-                    (t) =>
-                      t.id === (e.dataTransfer.getData("text/plain") || drag),
-                  );
-                  if (from >= 0) move(from, index);
-                  setDrag(null);
+                data-index={index}
+                data-tile-id={tile.id}
+                onDragStart={(e) => editing && e.preventDefault()}
+                onPointerDown={(e) => {
+                  if (
+                    !editing ||
+                    e.button !== 0 ||
+                    (e.target as Element).closest(".tile-edit-controls")
+                  )
+                    return;
+                  setDrag({
+                    id: tile.id,
+                    x: e.clientX,
+                    y: e.clientY,
+                    over: index,
+                    moved: false,
+                  });
                 }}
               >
-                <button
-                  className={`tile ${isArt ? "art" : color}`}
-                  onClick={() => !editing && activate(tile, index)}
-                  aria-label={labels[tile.kind]}
+                <TileButton
+                  cover={cover}
+                  className={`tile ${isArt ? "art" : cover ? "wash" : color}`}
+                  onClick={() => !editing && activate(tile, savedIndex)}
+                  label={labels[tile.kind]}
                 >
                   {isArt ? (
                     <>
@@ -213,6 +554,7 @@ export function HomeScreen() {
                     </>
                   ) : (
                     <>
+                      {cover && <WashArt cover={cover} />}
                       <span className="symbol">
                         <Icon />
                       </span>
@@ -227,23 +569,29 @@ export function HomeScreen() {
                       </span>
                     </>
                   )}
-                </button>
+                </TileButton>
                 {editing && (
                   <div className="tile-edit-controls">
-                    <label className="sr-only" htmlFor={`size-${tile.id}`}>
-                      Size of {labels[tile.kind]}
-                    </label>
-                    <select
-                      id={`size-${tile.id}`}
-                      value={tile.size}
-                      onChange={(e) =>
-                        resize(tile.id, e.target.value as TileSize)
-                      }
+                    <div
+                      className="tile-sizes"
+                      role="group"
+                      aria-label={`Size of ${labels[tile.kind]}`}
                     >
-                      <option value="small">Small · 1×1</option>
-                      <option value="wide">Wide · 2×1</option>
-                      <option value="medium">Medium · 2×2</option>
-                    </select>
+                      {TILE_SIZES.map(({ size, label, box }) => (
+                        <button
+                          key={size}
+                          className="iconbtn"
+                          aria-label={label}
+                          title={label}
+                          aria-pressed={tile.size === size}
+                          onClick={() => resize(tile.id, size)}
+                        >
+                          <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <rect {...box} rx="1.5" />
+                          </svg>
+                        </button>
+                      ))}
+                    </div>
                     <div>
                       <button
                         className="iconbtn"
@@ -265,7 +613,7 @@ export function HomeScreen() {
                         className="iconbtn"
                         aria-label={`Unpin ${labels[tile.kind]}`}
                         onClick={() =>
-                          void saveTiles(tiles.filter((t) => t.id !== tile.id))
+                          void saveGrid(tiles.filter((t) => t.id !== tile.id))
                         }
                       >
                         <Trash2 size={15} />
@@ -297,12 +645,6 @@ export function HomeScreen() {
             Import your first folder
           </button>
         </div>
-      )}
-      {library.albums.some((a) => tiles.some((t) => t.target === a.id)) && (
-        <p className="sub pinned-note">
-          <Pin size={12} />
-          Your pinned collection is saved on this device.
-        </p>
       )}
     </>
   );
