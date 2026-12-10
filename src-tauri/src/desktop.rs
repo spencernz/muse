@@ -383,7 +383,7 @@ pub fn setup(app: &mut tauri::App) {
                     activate_at(tray.app_handle(), Some((position, rect)));
                 }
             });
-        // macOS draws menu bar icons as templates: a single-colour m and dot that the system tints for light and dark menu bars.
+        // macOS draws menu bar icons as templates: a single-colour vinyl disc that the system tints for light and dark menu bars.
         #[cfg(target_os = "macos")]
         {
             builder = builder
