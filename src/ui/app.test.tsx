@@ -976,6 +976,19 @@ it("explains local catalog removal, supports cancel and retries without losing t
   vi.mocked(api.library).mockResolvedValue(emptyLibrary);await user.click(screen.getByRole("button",{name:"Remove folder"}));await waitFor(()=>expect(screen.queryByRole("dialog")).not.toBeInTheDocument());expect(api.removeFolder).toHaveBeenLastCalledWith("source-one");expect(useMuse.getState().library.sources).toHaveLength(0);
 });
 
+it("shows Now Playing's play button as a vinyl record that spins while playing",async()=>{
+  act(()=>useMuse.setState({page:"now",playback:{...emptyPlayback,current:{...song,cover:"/covers/one.jpg"},queue:[song.id],playing:true}}));
+  render(<App/>);
+  const toolbar=screen.getByRole("group",{name:"Now Playing controls"});
+  const button=within(toolbar).getByRole("button",{name:"Pause"});
+  expect(button).toHaveClass("playbtn--vinyl");expect(button).toHaveAttribute("data-playing");
+  expect(button.querySelector(".vinyl-label img")).toBeInTheDocument();
+  await userEvent.click(button);await waitFor(()=>expect(api.player).toHaveBeenLastCalledWith({action:"toggle"}));
+  act(()=>useMuse.setState({playback:{...useMuse.getState().playback,playing:false}}));
+  const paused=within(toolbar).getByRole("button",{name:"Play"});
+  expect(paused).not.toHaveAttribute("data-playing");
+});
+
 it("merges Now Playing controls and supports a dismissible volume popup without leaving playback",async()=>{
   const user=userEvent.setup();act(()=>useMuse.setState({page:"now"}));render(<App/>);
   const toolbar=screen.getByRole("group",{name:"Now Playing controls"});

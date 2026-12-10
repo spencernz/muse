@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { LyricsPanel } from "./lyrics";
@@ -22,4 +22,15 @@ it("ignores a previous track response and distinguishes missing lyrics",async()=
   await waitFor(()=>expect(screen.getByText(/aren’t available/)).toBeVisible());
   await act(async()=>finish({plain:"Stale content",synced:null,instrumental:false,source:"Synthetic"}));
   expect(screen.queryByText("Stale content")).not.toBeInTheDocument();
+});
+it("marks synced lyrics as at the top until they scroll, so the first line is not faded",async()=>{
+  vi.mocked(api.lyrics).mockResolvedValue({plain:null,synced:"[00:05.00]Synthetic first\n[00:15.00]Synthetic second",instrumental:false,source:"Synthetic"});
+  useMuse.setState({control:vi.fn().mockResolvedValue(undefined)});
+  render(<LyricsPanel trackId="one"/>);
+  const list=await screen.findByLabelText("Synced lyrics");
+  expect(list).toHaveAttribute("data-at-top");
+  list.scrollTop=120;fireEvent.scroll(list);
+  expect(list).not.toHaveAttribute("data-at-top");
+  list.scrollTop=0;fireEvent.scroll(list);
+  expect(list).toHaveAttribute("data-at-top");
 });

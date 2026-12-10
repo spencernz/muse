@@ -90,6 +90,49 @@ function PlayProgressRing() {
     />
   );
 }
+/** Now Playing's play button: a vinyl record, labelled with the cover, that spins while playing.
+ *  Playing shows the pause icon only on hover or keyboard focus; paused always shows play. */
+function VinylPlayButton() {
+  const playing = useMuse((s) => s.playback.playing),
+    hasTrack = useMuse((s) => !!s.playback.current),
+    control = useMuse((s) => s.control),
+    cover = useMuse(
+      (s) =>
+        s.playback.current?.cover ??
+        s.library.albums.find((album) => album.id === s.playback.current?.albumId)
+          ?.cover,
+    );
+  const [coverFailed, setCoverFailed] = useState<string | null>(null);
+  return (
+    <button
+      className="playbtn playbtn--vinyl"
+      aria-label={playing ? "Pause" : "Play"}
+      data-playing={playing || undefined}
+      disabled={!hasTrack}
+      onClick={() => void control({ action: "toggle" })}
+    >
+      <span className="vinyl-disc" aria-hidden="true">
+        <span className="vinyl-label">
+          {cover && coverFailed !== cover && (
+            <img
+              src={artwork(cover)}
+              alt=""
+              decoding="async"
+              onError={() => setCoverFailed(cover)}
+            />
+          )}
+        </span>
+      </span>
+      <span className="vinyl-icon" aria-hidden="true">
+        {playing ? (
+          <Pause size={18} fill="currentColor" />
+        ) : (
+          <Play size={18} fill="currentColor" />
+        )}
+      </span>
+    </button>
+  );
+}
 export function Transport({ expanded = false }: { expanded?: boolean }) {
   const playing = useMuse((s) => s.playback.playing),
     shuffle = useMuse((s) => s.playback.shuffle),
@@ -135,7 +178,7 @@ export function Transport({ expanded = false }: { expanded?: boolean }) {
       {expanded ? (
         <span className="play-ring">
           {hasTrack && <PlayProgressRing />}
-          {play}
+          <VinylPlayButton />
         </span>
       ) : (
         play
