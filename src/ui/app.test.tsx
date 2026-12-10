@@ -506,6 +506,11 @@ it("shows pins in their own row above the tiles and unpins them in edit mode", a
   expect(useMuse.getState().context).toBe("Sample Artist");
 });
 
+it("shows the tagline under the sidebar wordmark", () => {
+  render(<App />);
+  expect(screen.getByText("My music, my way.")).toHaveClass("brand-tagline");
+});
+
 it("hides the pinned row when nothing is pinned", () => {
   render(<App />);
   expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull();

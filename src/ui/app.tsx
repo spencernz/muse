@@ -186,6 +186,7 @@ export function App() {
           <aside className="sidebar">
             <div className="brand">
               mimu<span>.</span>
+              <small className="brand-tagline">My music, my way.</small>
             </div>
             <nav className="nav" aria-label="Main navigation">
               {navs.map(([value, label, Icon]) => (
